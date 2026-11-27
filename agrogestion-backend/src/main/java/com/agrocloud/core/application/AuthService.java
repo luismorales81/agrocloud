@@ -5,10 +5,16 @@ import com.agrocloud.dto.LoginRequest;
 import com.agrocloud.dto.LoginResponse;
 import com.agrocloud.dto.UserDto;
 import com.agrocloud.exception.CorreoNoVerificadoException;
+import com.agrocloud.core.domain.Empresa;
 import com.agrocloud.core.domain.Role;
 import com.agrocloud.core.domain.User;
+import com.agrocloud.core.domain.UserCompanyRole;
+import com.agrocloud.core.domain.UsuarioEmpresa;
+import com.agrocloud.core.infrastructure.EmpresaRepository;
 import com.agrocloud.core.infrastructure.RoleRepository;
 import com.agrocloud.core.infrastructure.UserRepository;
+import com.agrocloud.core.security.ServicioSesionToken;
+import com.agrocloud.model.enums.EstadoUsuarioEmpresa;
 import com.agrocloud.core.application.EmailService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -68,6 +74,16 @@ public class AuthService implements UserDetailsService {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private EmpresaContextService empresaContextService;
+
+    @Autowired
+    @Qualifier("empresaRepositoryCore")
+    private EmpresaRepository empresaRepository;
+
+    @Autowired
+    private ServicioSesionToken servicioSesionToken;
 
     public LoginResponse login(LoginRequest loginRequest) {
         logger.info("Intentando login para usuario: {}", loginRequest.getEmail());
@@ -228,6 +244,9 @@ public class AuthService implements UserDetailsService {
 
         if (request.getPassword() != null && !request.getPassword().trim().isEmpty()) {
             user.setPassword(passwordEncoder.encode(request.getPassword()));
+            userRepository.save(user);
+            servicioSesionToken.revocarPorUsuario(user.getId());
+            return convertToDto(user);
         }
 
         User savedUser = userRepository.save(user);
@@ -296,7 +315,8 @@ public class AuthService implements UserDetailsService {
                 .atZone(ZoneId.systemDefault())
                 .toInstant()
                 .truncatedTo(segundo);
-        return !emitido.isBefore(corte);
+        // DATETIME de MySQL redondea al segundo: un token emitido en ese mismo segundo sigue vigente.
+        return !emitido.plusSeconds(1).isBefore(corte);
     }
 
     public void requestPasswordReset(String email) {
@@ -351,6 +371,7 @@ public class AuthService implements UserDetailsService {
         user.setResetPasswordToken(null);
         user.setResetPasswordTokenExpiry(null);
         userRepository.save(user);
+        servicioSesionToken.revocarPorUsuario(user.getId());
 
         logger.info("Contraseña reseteada exitosamente para usuario: {}", user.getEmail());
     }
@@ -370,6 +391,7 @@ public class AuthService implements UserDetailsService {
 
         user.setPassword(passwordEncoder.encode(newPassword));
         userRepository.save(user);
+        servicioSesionToken.revocarPorUsuario(user.getId());
 
         logger.info("Contraseña cambiada exitosamente para usuario: {}", userEmail);
     }
@@ -449,6 +471,55 @@ public class AuthService implements UserDetailsService {
 
         System.out.println("🔍 [AuthService] Autoridades asignadas para " + email + ": " + authorities);
 
+        return construirDetalles(user, authorities);
+    }
+
+    /**
+     * Sin cabecera conserva el usuario ya cargado. Con {@code X-Company-Id} válida,
+     * las autoridades son las de esa empresa. El superadmin conserva las suyas.
+     */
+    public UserDetails detallesParaCabecera(String email, String cabecera, UserDetails base) {
+        if (cabecera == null || cabecera.isBlank()) {
+            return base;
+        }
+        long empresaId;
+        try {
+            empresaId = Long.parseLong(cabecera.trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalStateException("Identificador de empresa inválido en la cabecera X-Company-Id");
+        }
+        User user = userService.findByEmailWithAllRelationsCombined(email);
+        if (user == null) {
+            throw new UsernameNotFoundException("Usuario no encontrado: " + email);
+        }
+        if (user.isSuperAdmin()) {
+            if (!empresaRepository.existsById(empresaId)) {
+                throw new IllegalStateException("La empresa del contexto no existe");
+            }
+            return base;
+        }
+        if (!empresaContextService.usuarioPuedeAccederAEmpresa(user.getId(), empresaId)) {
+            throw new IllegalStateException("El usuario no pertenece a la empresa del contexto");
+        }
+        String roleName = nombreRolEnEmpresa(user, empresaId);
+        List<String> authorities = new ArrayList<>();
+        if (!"Sin rol".equals(roleName)) {
+            authorities.add("ROLE_" + roleName);
+            if ("ADMINISTRADOR".equals(roleName)) {
+                authorities.add("ROLE_ADMINISTRADOR");
+            }
+            if ("SUPERADMIN".equals(roleName)) {
+                authorities.add("ROLE_SUPERADMIN");
+            }
+        }
+        authorities.addAll(permissionService.getPermissionsByRole(roleName));
+        return construirDetalles(user, authorities);
+    }
+
+    private UserDetails construirDetalles(User user, List<String> authorities) {
+        if (authorities.isEmpty()) {
+            authorities.add("ROLE_AUTENTICADO");
+        }
         return org.springframework.security.core.userdetails.User.builder()
                 .username(user.getEmail())
                 .password(user.getPassword())
@@ -458,6 +529,29 @@ public class AuthService implements UserDetailsService {
                 .accountLocked(false)
                 .authorities(authorities.toArray(new String[0]))
                 .build();
+    }
+
+    private String nombreRolEnEmpresa(User user, Long empresaId) {
+        if (user.getUsuarioEmpresas() != null) {
+            for (UsuarioEmpresa ue : user.getUsuarioEmpresas()) {
+                if (ue.getEstado() == EstadoUsuarioEmpresa.ACTIVO
+                        && ue.getRol() != null
+                        && ue.getEmpresa() != null
+                        && empresaId.equals(ue.getEmpresa().getId())) {
+                    return ue.getRol().name();
+                }
+            }
+        }
+        if (user.getUserCompanyRoles() != null) {
+            for (UserCompanyRole ucr : user.getUserCompanyRoles()) {
+                Empresa empresa = ucr.getEmpresa();
+                Role role = ucr.getRol();
+                if (empresa != null && empresaId.equals(empresa.getId()) && role != null && role.getNombre() != null) {
+                    return role.getNombre();
+                }
+            }
+        }
+        return "Sin rol";
     }
 
     private UserDto convertToDto(User user) {

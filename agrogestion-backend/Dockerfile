@@ -13,6 +13,9 @@ COPY pom.xml .
 RUN mvn -B dependency:go-offline -DskipTests
 
 COPY src ./src
+# Las pruebas de integración necesitan MySQL y corren en CI
+# (.github/workflows/maven-tests.yml) antes de publicar la imagen.
+# No se ejecutan en este build.
 RUN mvn -B -DskipTests package \
     && find target -maxdepth 1 -type f -name '*.jar' ! -name '*original*' -exec cp {} /app/aplicacion.jar \;
 

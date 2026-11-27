@@ -12,6 +12,7 @@ import javax.crypto.SecretKey;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Function;
 
 @Service("jwtServiceCore")
@@ -43,6 +44,7 @@ public class JwtService {
     private String buildToken(Map<String, Object> extraClaims, UserDetails userDetails, long expiration) {
         return Jwts.builder()
                 .setClaims(extraClaims)
+                .setId(UUID.randomUUID().toString())
                 .setSubject(userDetails.getUsername())
                 .setIssuedAt(new Date(System.currentTimeMillis()))
                 .setExpiration(new Date(System.currentTimeMillis() + expiration))
@@ -116,6 +118,10 @@ public class JwtService {
 
     public Date fechaEmision(String token) {
         return extractClaim(token, Claims::getIssuedAt);
+    }
+
+    public String extraerJti(String token) {
+        return extractClaim(token, claims -> claims.getId());
     }
 
     private boolean isTokenExpired(String token) {

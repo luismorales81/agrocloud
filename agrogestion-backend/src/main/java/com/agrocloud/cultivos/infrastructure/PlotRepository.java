@@ -108,4 +108,7 @@ public interface PlotRepository extends JpaRepository<Plot, Long> {
     @Query("SELECT p FROM Plot p WHERE p.activo = true AND (p.tipoCultivo IS NOT NULL OR p.cultivo IS NOT NULL) "
            + "AND p.campo.empresa.id = :empresaId")
     List<Plot> findActivosConCultivoPorEmpresa(@Param("empresaId") Long empresaId);
+
+    @Query("SELECT COUNT(p) > 0 FROM Plot p WHERE p.id = :loteId AND p.campo.empresa.id = :empresaId")
+    boolean existeEnEmpresa(@Param("loteId") Long loteId, @Param("empresaId") Long empresaId);
 }

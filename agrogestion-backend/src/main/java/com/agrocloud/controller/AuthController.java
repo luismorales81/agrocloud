@@ -8,12 +8,17 @@ import com.agrocloud.exception.EulaNoAceptadoException;
 import com.agrocloud.exception.LimiteTasaExcedidoException;
 import com.agrocloud.core.security.DireccionIpCliente;
 import com.agrocloud.core.application.AuthService;
+import com.agrocloud.core.security.ServicioSesionToken;
+import com.agrocloud.exception.ReutilizacionTokenRefrescoException;
+import com.agrocloud.core.application.JwtService;
 import com.agrocloud.core.security.ServicioLimiteTasaAuth;
 import com.agrocloud.config.ConfiguracionCookieJwt;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
+import org.springframework.security.core.userdetails.UserDetails;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
@@ -37,8 +42,18 @@ public class AuthController {
     @Autowired
     private ServicioLimiteTasaAuth servicioLimiteTasaAuth;
 
+    @Autowired
+    private ServicioSesionToken servicioSesionToken;
+
+    @Autowired
+    @Qualifier("jwtServiceCore")
+    private JwtService jwtService;
+
     @Value("${jwt.expiration:86400000}")
     private long jwtExpirationMs;
+
+    @Value("${jwt.refresh-token.expiration:604800000}")
+    private long refrescoExpirationMs;
 
     @Value("${jwt.cookie.secure:false}")
     private boolean cookieSegura;
@@ -51,16 +66,11 @@ public class AuthController {
         try {
             servicioLimiteTasaAuth.verificarLogin(DireccionIpCliente.obtener(solicitud));
             LoginResponse response = authService.login(loginRequest);
-            ResponseCookie cookie = ResponseCookie.from(ConfiguracionCookieJwt.NOMBRE_COOKIE, response.getToken())
-                    .httpOnly(true)
-                    .secure(cookieSegura)
-                    .path("/")
-                    .sameSite(cookieSameSite)
-                    .maxAge(jwtExpirationMs / 1000)
-                    .build();
-            return ResponseEntity.ok()
-                    .header(HttpHeaders.SET_COOKIE, cookie.toString())
-                    .body(response);
+            String refresco = servicioSesionToken.emitirRefresco(response.getUser().getId());
+            HttpHeaders encabezados = new HttpHeaders();
+            encabezados.add(HttpHeaders.SET_COOKIE, cookieAcceso(response.getToken(), jwtExpirationMs / 1000).toString());
+            encabezados.add(HttpHeaders.SET_COOKIE, cookieRefresco(refresco, refrescoExpirationMs / 1000).toString());
+            return ResponseEntity.ok().headers(encabezados).body(response);
         } catch (EulaNoAceptadoException | CorreoNoVerificadoException e) {
             throw e;
         } catch (LimiteTasaExcedidoException e) {
@@ -162,18 +172,88 @@ public class AuthController {
         }
     }
 
+    @PostMapping("/refresh")
+    public ResponseEntity<?> refrescar(HttpServletRequest solicitud) {
+        try {
+            servicioLimiteTasaAuth.verificarRefresco(DireccionIpCliente.obtener(solicitud));
+            ServicioSesionToken.RotacionRefresco rotacion = servicioSesionToken.rotar(
+                    leerCookie(solicitud, ConfiguracionCookieJwt.NOMBRE_COOKIE_REFRESCO));
+            UserDetails detalles = authService.loadUserByUsername(rotacion.email());
+            String token = jwtService.generateToken(detalles);
+            HttpHeaders encabezados = new HttpHeaders();
+            encabezados.add(HttpHeaders.SET_COOKIE, cookieAcceso(token, jwtExpirationMs / 1000).toString());
+            encabezados.add(HttpHeaders.SET_COOKIE, cookieRefresco(rotacion.tokenNuevo(), refrescoExpirationMs / 1000).toString());
+            return ResponseEntity.ok().headers(encabezados).body(java.util.Map.of(
+                            "token", token,
+                            "tokenType", "Bearer",
+                            "expiresIn", jwtService.getExpirationTimeInSeconds()));
+        } catch (LimiteTasaExcedidoException e) {
+            return ResponseEntity.status(429).body(e.getMessage());
+        } catch (ReutilizacionTokenRefrescoException e) {
+            return ResponseEntity.status(401).body("Sesión inválida");
+        } catch (RuntimeException e) {
+            logger.warn("Refresh rechazado");
+            return ResponseEntity.status(401).body("Sesión inválida");
+        }
+    }
+
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout() {
-        ResponseCookie cookie = ResponseCookie.from(ConfiguracionCookieJwt.NOMBRE_COOKIE, "")
+    public ResponseEntity<Void> logout(HttpServletRequest solicitud) {
+        String jwt = extraerAccess(solicitud);
+        if (jwt != null && !jwt.isBlank()) {
+            try {
+                servicioSesionToken.revocarAcceso(jwtService.extraerJti(jwt), jwtService.extractExpiration(jwt));
+            } catch (RuntimeException e) {
+                logger.debug("Logout sin access token vigente");
+            }
+        }
+        servicioSesionToken.revocarFamiliaDelToken(
+                leerCookie(solicitud, ConfiguracionCookieJwt.NOMBRE_COOKIE_REFRESCO));
+        HttpHeaders encabezados = new HttpHeaders();
+        encabezados.add(HttpHeaders.SET_COOKIE, cookieAcceso("", 0).toString());
+        encabezados.add(HttpHeaders.SET_COOKIE, cookieRefresco("", 0).toString());
+        return ResponseEntity.noContent().headers(encabezados).build();
+    }
+
+    private ResponseCookie cookieAcceso(String valor, long maxAgeSegundos) {
+        return ResponseCookie.from(ConfiguracionCookieJwt.NOMBRE_COOKIE, valor)
                 .httpOnly(true)
                 .secure(cookieSegura)
                 .path("/")
                 .sameSite(cookieSameSite)
-                .maxAge(0)
+                .maxAge(maxAgeSegundos)
                 .build();
-        return ResponseEntity.noContent()
-                .header(HttpHeaders.SET_COOKIE, cookie.toString())
+    }
+
+    private ResponseCookie cookieRefresco(String valor, long maxAgeSegundos) {
+        return ResponseCookie.from(ConfiguracionCookieJwt.NOMBRE_COOKIE_REFRESCO, valor)
+                .httpOnly(true)
+                .secure(cookieSegura)
+                .path("/api/auth")
+                .sameSite(cookieSameSite)
+                .maxAge(maxAgeSegundos)
                 .build();
+    }
+
+    private String leerCookie(HttpServletRequest solicitud, String nombre) {
+        Cookie[] cookies = solicitud.getCookies();
+        if (cookies == null) {
+            return null;
+        }
+        for (Cookie cookie : cookies) {
+            if (nombre.equals(cookie.getName())) {
+                return cookie.getValue();
+            }
+        }
+        return null;
+    }
+
+    private String extraerAccess(HttpServletRequest solicitud) {
+        String encabezado = solicitud.getHeader("Authorization");
+        if (encabezado != null && encabezado.startsWith("Bearer ")) {
+            return encabezado.substring(7);
+        }
+        return leerCookie(solicitud, ConfiguracionCookieJwt.NOMBRE_COOKIE);
     }
 
 }

@@ -2,6 +2,7 @@ package com.agrocloud.controller;
 
 import com.agrocloud.config.CampanaRequestContext;
 import com.agrocloud.core.application.CampanaContextService;
+import com.agrocloud.core.application.port.VinculoLoteLibro;
 import com.agrocloud.core.security.ServicioSeguridadContexto;
 import com.agrocloud.core.application.UserService;
 import com.agrocloud.core.domain.Campana;
@@ -32,7 +33,7 @@ public class IngresoController {
     private IngresoRepository ingresoRepository;
 
     @Autowired
-    private PlotRepository plotRepository;
+    private VinculoLoteLibro vinculoLoteLibro;
 
     @Autowired
     @Qualifier("userServiceCore")
@@ -40,6 +41,10 @@ public class IngresoController {
 
     @Autowired
     private ServicioSeguridadContexto servicioSeguridadContexto;
+
+    @Autowired
+    @Qualifier("plotRepositoryCultivos")
+    private PlotRepository plotRepository;
 
     @Autowired
     @Qualifier("campanaContextServiceCore")
@@ -85,7 +90,7 @@ public class IngresoController {
             return ResponseEntity.badRequest().build();
         }
         Optional<Ingreso> ingreso = ingresoRepository.findById(id);
-        if (ingreso.isPresent() && ingreso.get().getUser().getId().equals(usuario.get().getId())) {
+        if (ingreso.isPresent() && ingresoVisible(ingreso.get(), usuario.get())) {
             return ResponseEntity.ok(ingreso.get());
         }
         return ResponseEntity.notFound().build();
@@ -101,16 +106,15 @@ public class IngresoController {
         }
         User user = usuario.get();
 
-        if (ingreso.getLote() != null && ingreso.getLote().getId() != null) {
-            Optional<com.agrocloud.cultivos.domain.Plot> lote = plotRepository.findById(ingreso.getLote().getId());
-            if (lote.isEmpty() || !lote.get().getUser().getId().equals(user.getId())) {
-                return ResponseEntity.badRequest().build();
-            }
+        if (ingreso.getLote() != null && ingreso.getLote().getId() != null
+                && !vinculoLoteLibro.loteEsDelUsuario(ingreso.getLote().getId(), user.getId())) {
+            return ResponseEntity.badRequest().build();
         }
 
         ingreso.setUser(user);
         try {
             Long empresaId = servicioSeguridadContexto.obtenerEmpresaIdActual();
+            ingreso.setEmpresaId(empresaId);
             ingreso.setCampanaId(campanaContextService.resolverCampanaIdActiva(empresaId));
         } catch (Exception ignored) {
         }
@@ -128,7 +132,12 @@ public class IngresoController {
             return ResponseEntity.badRequest().build();
         }
         Optional<Ingreso> ingresoExistente = ingresoRepository.findById(id);
-        if (ingresoExistente.isEmpty() || !ingresoExistente.get().getUser().getId().equals(usuario.get().getId())) {
+        if (ingresoExistente.isEmpty() || !ingresoVisible(ingresoExistente.get(), usuario.get())) {
+            return ResponseEntity.notFound().build();
+        }
+
+        if (ingreso.getLote() != null && ingreso.getLote().getId() != null
+                && loteFueraDeLaEmpresa(ingreso.getLote().getId())) {
             return ResponseEntity.notFound().build();
         }
 
@@ -156,7 +165,7 @@ public class IngresoController {
             return ResponseEntity.badRequest().build();
         }
         Optional<Ingreso> ingreso = ingresoRepository.findById(id);
-        if (ingreso.isPresent() && ingreso.get().getUser().getId().equals(usuario.get().getId())) {
+        if (ingreso.isPresent() && ingresoVisible(ingreso.get(), usuario.get())) {
             ingresoRepository.deleteById(id);
             return ResponseEntity.noContent().build();
         }
@@ -164,12 +173,55 @@ public class IngresoController {
     }
 
     @GetMapping("/tipo/{tipoIngreso}")
-    public ResponseEntity<List<Ingreso>> obtenerIngresosPorTipo(@PathVariable Ingreso.TipoIngreso tipoIngreso) {
-        return ResponseEntity.ok(ingresoRepository.findByTipoIngresoOrderByFechaDesc(tipoIngreso));
+    public ResponseEntity<List<Ingreso>> obtenerIngresosPorTipo(
+            @PathVariable Ingreso.TipoIngreso tipoIngreso,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        Optional<User> usuario = obtenerUsuario(userDetails);
+        if (usuario.isEmpty()) {
+            return ResponseEntity.badRequest().build();
+        }
+        try {
+            Long empresaId = servicioSeguridadContexto.obtenerEmpresaIdActual();
+            return ResponseEntity.ok(ingresoRepository.listarPorTipoUsuarioYEmpresa(
+                    tipoIngreso, usuario.get().getId(), empresaId));
+        } catch (RuntimeException e) {
+            return ResponseEntity.notFound().build();
+        }
     }
 
     @GetMapping("/lote/{loteId}")
-    public ResponseEntity<List<Ingreso>> obtenerIngresosPorLote(@PathVariable Long loteId) {
-        return ResponseEntity.ok(ingresoRepository.findByLoteIdOrderByFechaDesc(loteId));
+    public ResponseEntity<List<Ingreso>> obtenerIngresosPorLote(
+            @PathVariable Long loteId,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        Optional<User> usuario = obtenerUsuario(userDetails);
+        if (usuario.isEmpty() || loteFueraDeLaEmpresa(loteId)) {
+            return ResponseEntity.notFound().build();
+        }
+        Long empresaId = servicioSeguridadContexto.obtenerEmpresaIdActual();
+        return ResponseEntity.ok(ingresoRepository.listarPorLoteUsuarioYEmpresa(
+                loteId, usuario.get().getId(), empresaId));
+    }
+
+    private boolean ingresoVisible(Ingreso ingreso, User usuario) {
+        if (ingreso.getUser() == null || !ingreso.getUser().getId().equals(usuario.getId())) {
+            return false;
+        }
+        if (ingreso.getEmpresaId() == null) {
+            return true;
+        }
+        try {
+            return ingreso.getEmpresaId().equals(servicioSeguridadContexto.obtenerEmpresaIdActual());
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    private boolean loteFueraDeLaEmpresa(Long loteId) {
+        try {
+            Long empresaId = servicioSeguridadContexto.obtenerEmpresaIdActual();
+            return !plotRepository.existeEnEmpresa(loteId, empresaId);
+        } catch (RuntimeException e) {
+            return true;
+        }
     }
 }

@@ -38,3 +38,8 @@ jobs:
           java-version: '17'
           cache: 'maven'
       - run: ./mvnw -B dependency:analyze-only -DskipTests
+      - name: OWASP Dependency-Check (falla solo en CVSS alto o crítico)
+        continue-on-error: true
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: ./mvnw -B org.owasp:dependency-check-maven:check -DskipTests -DfailBuildOnCVSS=7 -Dnvd.api.key="${NVD_API_KEY}"

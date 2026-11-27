@@ -18,7 +18,11 @@ env:
   VITE_API_BASE_URL: /api
 
 jobs:
+  pruebas:
+    uses: ./.github/workflows/maven-tests.yml
+
   publicar:
+    needs: pruebas
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

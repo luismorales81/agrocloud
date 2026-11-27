@@ -118,21 +118,18 @@ const api = axios.create({
   // Interceptor para agregar token y empresa activa a las peticiones
   api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('token');
+    if (localStorage.getItem('token')) {
+      localStorage.removeItem('token');
+    }
     const url = config.url ?? '';
     const esRutaAuth = url.includes('/auth/') || url.includes('/eula/');
 
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-
-    // Sin sesión no enviar contexto de empresa/campaña (evita ruido en login y estados stale)
-    if (!token && esRutaAuth) {
+    if (esRutaAuth) {
       return config;
     }
 
-    const haySesion = token || localStorage.getItem('user');
-    if (!haySesion && !esRutaAuth) {
+    const haySesion = !!localStorage.getItem('user');
+    if (!haySesion) {
       return config;
     }
 

@@ -41,6 +41,28 @@ public interface IngresoRepository extends JpaRepository<Ingreso, Long> {
 
     List<Ingreso> findByCampanaIdAndFechaBetweenOrderByFechaDesc(Long campanaId, LocalDate fechaInicio, LocalDate fechaFin);
 
+    @Query("""
+            SELECT i FROM Ingreso i
+            WHERE i.tipoIngreso = :tipo
+            AND i.user.id = :usuarioId
+            AND (i.empresaId IS NULL OR i.empresaId = :empresaId)
+            ORDER BY i.fecha DESC
+            """)
+    List<Ingreso> listarPorTipoUsuarioYEmpresa(@Param("tipo") Ingreso.TipoIngreso tipo,
+                                               @Param("usuarioId") Long usuarioId,
+                                               @Param("empresaId") Long empresaId);
+
+    @Query("""
+            SELECT i FROM Ingreso i
+            WHERE i.lote.id = :loteId
+            AND i.user.id = :usuarioId
+            AND (i.empresaId IS NULL OR i.empresaId = :empresaId)
+            ORDER BY i.fecha DESC
+            """)
+    List<Ingreso> listarPorLoteUsuarioYEmpresa(@Param("loteId") Long loteId,
+                                               @Param("usuarioId") Long usuarioId,
+                                               @Param("empresaId") Long empresaId);
+
     @Query("SELECT COALESCE(SUM(i.monto), 0) FROM Ingreso i WHERE i.tipoIngreso = :tipoIngreso AND i.fecha BETWEEN :fechaInicio AND :fechaFin")
     BigDecimal calcularTotalIngresosPorTipoYFecha(@Param("tipoIngreso") Ingreso.TipoIngreso tipoIngreso,
                                                   @Param("fechaInicio") LocalDate fechaInicio,

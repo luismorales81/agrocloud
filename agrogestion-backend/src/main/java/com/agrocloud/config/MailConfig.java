@@ -14,7 +14,7 @@ import java.util.Properties;
 @Configuration
 public class MailConfig {
     
-    @Value("${spring.mail.host:smtp.gmail.com}")
+    @Value("${spring.mail.host:}")
     private String host;
     
     @Value("${spring.mail.port:587}")
@@ -39,7 +39,9 @@ public class MailConfig {
         props.put("mail.smtp.auth", "true");
         props.put("mail.smtp.starttls.enable", "true");
         props.put("mail.smtp.starttls.required", "true");
-        props.put("mail.smtp.ssl.trust", "smtp.zoho.com");
+        if (host != null && !host.isBlank()) {
+            props.put("mail.smtp.ssl.trust", host);
+        }
         props.put("mail.smtp.connectiontimeout", "10000");
         props.put("mail.smtp.timeout", "10000");
         props.put("mail.smtp.writetimeout", "10000");

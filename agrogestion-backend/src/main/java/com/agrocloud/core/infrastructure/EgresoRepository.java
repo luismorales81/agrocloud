@@ -19,6 +19,20 @@ public interface EgresoRepository extends JpaRepository<Egreso, Long> {
     List<Egreso> findByLoteIdAndFechaBetweenOrderByFechaDesc(
             Long loteId, LocalDate fechaInicio, LocalDate fechaFin);
 
+    @Query("""
+            SELECT e FROM Egreso e
+            WHERE e.lote.id = :loteId
+            AND e.fecha BETWEEN :fechaInicio AND :fechaFin
+            AND e.user.id = :usuarioId
+            AND (e.empresaId IS NULL OR e.empresaId = :empresaId)
+            ORDER BY e.fecha DESC
+            """)
+    List<Egreso> listarPorLoteUsuarioYEmpresa(@Param("loteId") Long loteId,
+                                              @Param("fechaInicio") LocalDate fechaInicio,
+                                              @Param("fechaFin") LocalDate fechaFin,
+                                              @Param("usuarioId") Long usuarioId,
+                                              @Param("empresaId") Long empresaId);
+
     List<Egreso> findByTipoAndUserIdOrderByFechaDesc(
             Egreso.TipoEgreso tipo, Long userId);
 

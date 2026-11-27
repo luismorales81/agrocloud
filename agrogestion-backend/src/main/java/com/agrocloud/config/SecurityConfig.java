@@ -18,6 +18,8 @@ import org.springframework.security.config.annotation.web.configurers.HeadersCon
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
@@ -49,6 +51,7 @@ public class SecurityConfig {
                     "/api/auth/request-password-reset",
                     "/api/auth/reset-password",
                     "/api/auth/logout",
+                    "/api/auth/refresh",
                     "/api/auth/verificar-email",
                     "/api/auth/reenviar-verificacion",
                     "/api/health",
@@ -64,6 +67,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/empresas/**").hasAuthority("ROLE_SUPERADMIN")
                 .requestMatchers("/api/empresa-usuario/**").hasAuthority("ROLE_SUPERADMIN")
                 .requestMatchers("/api/test/**").denyAll()
+                .requestMatchers("/api/public/**").denyAll()
                 .requestMatchers("/api/dashboard/**").authenticated()
                 .requestMatchers(
                     "/api/fields/**", "/api/campos/**", "/api/plots/**", "/api/cultivos/**",
@@ -77,6 +81,7 @@ public class SecurityConfig {
             .sessionManagement(session -> session
                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
             )
+            .exceptionHandling(ex -> ex.authenticationEntryPoint(puntoEntradaNoAutenticado()))
             .headers(headers -> headers
                 .contentSecurityPolicy(csp -> csp.policyDirectives(
                     "default-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'"))
@@ -91,6 +96,14 @@ public class SecurityConfig {
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    @Bean
+    public AuthenticationEntryPoint puntoEntradaNoAutenticado() {
+        return (request, response, authException) -> {
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.getWriter().write("No autenticado");
+        };
     }
 
     @Bean

@@ -3,14 +3,12 @@ package com.agrocloud.controller;
 import com.agrocloud.config.CampanaRequestContext;
 import com.agrocloud.core.application.CampanaContextService;
 import com.agrocloud.core.application.UserService;
+import com.agrocloud.core.application.port.VinculoLoteLibro;
 import com.agrocloud.core.domain.Campana;
 import com.agrocloud.core.domain.Egreso;
 import com.agrocloud.core.security.ServicioSeguridadContexto;
-import com.agrocloud.core.inventory.domain.Insumo;
-import com.agrocloud.cultivos.domain.Plot;
 import com.agrocloud.core.domain.User;
 import com.agrocloud.core.infrastructure.EgresoRepository;
-import com.agrocloud.core.inventory.infrastructure.InsumoRepository;
 import com.agrocloud.cultivos.infrastructure.PlotRepository;
 import com.agrocloud.cultivos.application.EgresoService;
 import com.agrocloud.dto.CrearEgresoRequest;
@@ -48,12 +46,7 @@ public class EgresoController {
     private UserService userService;
 
     @Autowired
-    @Qualifier("plotRepositoryCultivos")
-    private PlotRepository plotRepository;
-
-    @Autowired
-    @Qualifier("insumoRepositoryInventario")
-        private InsumoRepository insumoRepository;
+    private VinculoLoteLibro vinculoLoteLibro;
 
     @Autowired
     @Qualifier("egresoServiceCultivos")
@@ -61,6 +54,10 @@ public class EgresoController {
 
     @Autowired
     private ServicioSeguridadContexto servicioSeguridadContexto;
+
+    @Autowired
+    @Qualifier("plotRepositoryCultivos")
+    private PlotRepository plotRepository;
 
     @Autowired
     @Qualifier("campanaContextServiceCore")
@@ -141,12 +138,9 @@ public class EgresoController {
             egreso.setUser(usuario.get());
 
             // Si se especifica un lote, validar que existe
-            if (egreso.getLote() != null && egreso.getLote().getId() != null) {
-                Optional<Plot> lote = plotRepository.findById(egreso.getLote().getId());
-                if (!lote.isPresent()) {
-                    return ResponseEntity.badRequest().build();
-                }
-                egreso.setLote(lote.get());
+            if (egreso.getLote() != null && egreso.getLote().getId() != null
+                    && !vinculoLoteLibro.asignarEnEgresoSiExiste(egreso, egreso.getLote().getId())) {
+                return ResponseEntity.badRequest().build();
             }
 
             if (egreso.getTipo() == Egreso.TipoEgreso.INSUMO || egreso.getTipo() == Egreso.TipoEgreso.INSUMOS) {
@@ -212,10 +206,7 @@ public class EgresoController {
 
             // Actualizar lote si se especifica
             if (egresoActualizado.getLote() != null && egresoActualizado.getLote().getId() != null) {
-                Optional<Plot> lote = plotRepository.findById(egresoActualizado.getLote().getId());
-                if (lote.isPresent()) {
-                    egreso.setLote(lote.get());
-                }
+                vinculoLoteLibro.asignarEnEgresoSiExiste(egreso, egresoActualizado.getLote().getId());
             }
 
             // Actualizar referencia si se especifica
@@ -303,13 +294,21 @@ public class EgresoController {
     public ResponseEntity<List<Egreso>> obtenerEgresosPorLote(
             @PathVariable Long loteId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaInicio,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaFin) {
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaFin,
+            @AuthenticationPrincipal UserDetails userDetails) {
         try {
-            List<Egreso> egresos = egresoRepository.findByLoteIdAndFechaBetweenOrderByFechaDesc(
-                    loteId, fechaInicio, fechaFin);
-            return ResponseEntity.ok(egresos);
+            Optional<User> usuario = obtenerUsuario(userDetails);
+            if (usuario.isEmpty()) {
+                return ResponseEntity.notFound().build();
+            }
+            Long empresaId = servicioSeguridadContexto.obtenerEmpresaIdActual();
+            if (!plotRepository.existeEnEmpresa(loteId, empresaId)) {
+                return ResponseEntity.notFound().build();
+            }
+            return ResponseEntity.ok(egresoRepository.listarPorLoteUsuarioYEmpresa(
+                    loteId, fechaInicio, fechaFin, usuario.get().getId(), empresaId));
         } catch (Exception e) {
-            return ResponseEntity.internalServerError().build();
+            return ResponseEntity.notFound().build();
         }
     }
 

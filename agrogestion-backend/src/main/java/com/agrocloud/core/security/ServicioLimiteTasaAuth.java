@@ -19,6 +19,7 @@ public class ServicioLimiteTasaAuth {
     private static final int MAXIMO_REGISTRO_POR_HORA = 3;
     private static final int MAXIMO_RECUPERO_POR_HORA = 5;
     private static final int MAXIMO_RECUPERO_POR_CORREO = 3;
+    private static final int MAXIMO_REFRESCO_POR_MINUTO = 30;
     private static final long VENTANA_LOGIN_MS = 60_000L;
     private static final long VENTANA_REGISTRO_MS = 3_600_000L;
 
@@ -26,6 +27,7 @@ public class ServicioLimiteTasaAuth {
     private final Map<String, Deque<Long>> registroPorIp = new ConcurrentHashMap<>();
     private final Map<String, Deque<Long>> recuperoPorIp = new ConcurrentHashMap<>();
     private final Map<String, Deque<Long>> recuperoPorCorreo = new ConcurrentHashMap<>();
+    private final Map<String, Deque<Long>> refrescoPorIp = new ConcurrentHashMap<>();
 
     public void verificarLogin(String direccionIp) {
         verificar(direccionIp, loginPorIp, MAXIMO_LOGIN_POR_MINUTO, VENTANA_LOGIN_MS,
@@ -44,6 +46,11 @@ public class ServicioLimiteTasaAuth {
             verificar("correo:" + email.trim().toLowerCase(), recuperoPorCorreo, MAXIMO_RECUPERO_POR_CORREO,
                     VENTANA_REGISTRO_MS, "Demasiados intentos. Intentá más tarde.");
         }
+    }
+
+    public void verificarRefresco(String direccionIp) {
+        verificar(direccionIp, refrescoPorIp, MAXIMO_REFRESCO_POR_MINUTO, VENTANA_LOGIN_MS,
+                "Demasiados intentos. Intentá más tarde.");
     }
 
     private void verificar(String clave, Map<String, Deque<Long>> mapa, int maximo, long ventanaMs, String mensaje) {

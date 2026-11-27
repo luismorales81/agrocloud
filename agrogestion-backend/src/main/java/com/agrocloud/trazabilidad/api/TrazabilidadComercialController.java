@@ -96,11 +96,15 @@ public class TrazabilidadComercialController {
         User u = obtenerUsuario(detalles);
         Empresa empresa = empresaContextService.obtenerEmpresaPrincipalDelUsuario(u.getId())
                 .orElseThrow(() -> new IllegalStateException("Usuario sin empresa asociada"));
-        byte[] pdf = reporteTrazabilidadService.obtenerPdf(id, empresa);
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=trazabilidad-TRC-" + id + ".pdf")
-                .contentType(MediaType.APPLICATION_PDF)
-                .body(pdf);
+        try {
+            byte[] pdf = reporteTrazabilidadService.obtenerPdf(id, empresa);
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=trazabilidad-TRC-" + id + ".pdf")
+                    .contentType(MediaType.APPLICATION_PDF)
+                    .body(pdf);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        }
     }
 
     private User obtenerUsuario(UserDetails detalles) {
