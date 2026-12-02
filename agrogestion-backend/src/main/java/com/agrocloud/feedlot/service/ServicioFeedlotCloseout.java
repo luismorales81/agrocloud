@@ -1,7 +1,7 @@
 package com.agrocloud.feedlot.service;
 
+import com.agrocloud.core.application.port.ConsultaInsumo;
 import com.agrocloud.core.inventory.domain.Insumo;
-import com.agrocloud.core.inventory.infrastructure.InsumoRepository;
 import com.agrocloud.core.security.ServicioSeguridadContexto;
 import com.agrocloud.feedlot.model.dto.FeedlotCloseoutRespuesta;
 import com.agrocloud.feedlot.model.dto.FeedlotResumenRespuesta;
@@ -12,7 +12,6 @@ import com.agrocloud.feedlot.model.entity.FeedlotPesada;
 import com.agrocloud.feedlot.model.entity.FeedlotVenta;
 import com.agrocloud.feedlot.model.enums.FeedlotMetodoCloseout;
 import com.agrocloud.feedlot.repository.*;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,7 +33,7 @@ public class ServicioFeedlotCloseout {
     private final FeedlotConsumoRepository consumoRepository;
     private final FeedlotMuerteRepository muerteRepository;
     private final FeedlotVentaRepository ventaRepository;
-    private final InsumoRepository insumoRepository;
+    private final ConsultaInsumo consultaInsumo;
 
     public ServicioFeedlotCloseout(
             ServicioSeguridadContexto servicioSeguridadContexto,
@@ -44,7 +43,7 @@ public class ServicioFeedlotCloseout {
             FeedlotConsumoRepository consumoRepository,
             FeedlotMuerteRepository muerteRepository,
             FeedlotVentaRepository ventaRepository,
-            @Qualifier("insumoRepositoryInventario") InsumoRepository insumoRepository) {
+            ConsultaInsumo consultaInsumo) {
         this.servicioSeguridadContexto = servicioSeguridadContexto;
         this.servicioLotes = servicioLotes;
         this.servicioConfiguracion = servicioConfiguracion;
@@ -52,7 +51,7 @@ public class ServicioFeedlotCloseout {
         this.consumoRepository = consumoRepository;
         this.muerteRepository = muerteRepository;
         this.ventaRepository = ventaRepository;
-        this.insumoRepository = insumoRepository;
+        this.consultaInsumo = consultaInsumo;
     }
 
     @Transactional(readOnly = true)
@@ -235,7 +234,7 @@ public class ServicioFeedlotCloseout {
         BigDecimal total = BigDecimal.ZERO;
         boolean hayPrecio = false;
         for (FeedlotConsumo c : consumos) {
-            Insumo insumo = insumoRepository.findById(c.getInsumoId()).orElse(null);
+            Insumo insumo = consultaInsumo.porId(c.getInsumoId()).orElse(null);
             if (insumo != null && insumo.getPrecioUnitario() != null) {
                 total = total.add(insumo.getPrecioUnitario().multiply(c.getCantidadKg()));
                 hayPrecio = true;

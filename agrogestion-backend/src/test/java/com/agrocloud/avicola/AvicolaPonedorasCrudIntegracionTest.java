@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -32,10 +33,26 @@ class AvicolaPonedorasCrudIntegracionTest extends BaseIntegracionCrudTest {
                 .andReturn();
         Long establecimientoId = extraerId(estCreado);
 
+        MvcResult razaHyLine = postJson("/api/avicola-ponedoras/razas", Map.of(
+                "nombre", "Hy-Line " + sufijo,
+                "activo", true
+        ))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Long razaHyLineId = extraerId(razaHyLine);
+
+        MvcResult razaLohmann = postJson("/api/avicola-ponedoras/razas", Map.of(
+                "nombre", "Lohmann " + sufijo,
+                "activo", true
+        ))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Long razaLohmannId = extraerId(razaLohmann);
+
         Map<String, Object> crearGalpon = Map.of(
                 "establecimientoId", establecimientoId,
                 "nombre", "Galpón " + sufijo,
-                "raza", "Hy-Line",
+                "razaIds", List.of(razaHyLineId),
                 "fechaIngreso", LocalDate.of(2025, 6, 1).toString(),
                 "cantidadInicial", 500
         );
@@ -53,7 +70,7 @@ class AvicolaPonedorasCrudIntegracionTest extends BaseIntegracionCrudTest {
         Map<String, Object> actualizar = Map.of(
                 "establecimientoId", establecimientoId,
                 "nombre", "Galpón Actualizado " + sufijo,
-                "raza", "Lohmann",
+                "razaIds", List.of(razaLohmannId),
                 "fechaIngreso", LocalDate.of(2025, 6, 1).toString(),
                 "cantidadAves", 480,
                 "estado", "ACTIVO",

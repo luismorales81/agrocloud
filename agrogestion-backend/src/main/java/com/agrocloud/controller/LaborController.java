@@ -14,6 +14,7 @@ import com.agrocloud.core.domain.User;
 import com.agrocloud.model.enums.EstadoLote;
 import com.agrocloud.cultivos.application.LaborService;
 import com.agrocloud.core.application.UserService;
+import com.agrocloud.core.security.ServicioSeguridadContexto;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.domain.Page;
@@ -40,6 +41,9 @@ public class LaborController {
 
     @Autowired
     private UserService userService;
+
+    @Autowired
+    private ServicioSeguridadContexto servicioSeguridadContexto;
 
     /**
      * Helper method para obtener el usuario desde UserDetails
@@ -416,8 +420,8 @@ public class LaborController {
             @PathVariable Long loteId,
             @AuthenticationPrincipal UserDetails userDetails) {
         try {
-            User usuario = obtenerUsuario(userDetails);
-            Long empresaId = usuario.getEmpresa() != null ? usuario.getEmpresa().getId() : null;
+            obtenerUsuario(userDetails);
+            Long empresaId = servicioSeguridadContexto.obtenerEmpresaIdActual();
             Map<String, Object> info = laborService.getTareasDisponiblesPorLote(loteId, empresaId);
             return ResponseEntity.ok(info);
         } catch (RuntimeException e) {

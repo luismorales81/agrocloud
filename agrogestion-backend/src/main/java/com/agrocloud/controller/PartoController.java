@@ -8,7 +8,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -29,7 +28,6 @@ public class PartoController {
     }
 
     @GetMapping
-    @Transactional(readOnly = true)
     public ResponseEntity<List<Parto>> getAllPartos(@AuthenticationPrincipal UserDetails userDetails) {
         try {
             User user = obtenerUsuario(userDetails);
@@ -47,7 +45,6 @@ public class PartoController {
     }
 
     @GetMapping("/proximos")
-    @Transactional(readOnly = true)
     public ResponseEntity<List<Parto>> getPartosProximos(@RequestParam(required = false, defaultValue = "7") int dias, @AuthenticationPrincipal UserDetails userDetails) {
         try {
             User user = obtenerUsuario(userDetails);
@@ -66,7 +63,6 @@ public class PartoController {
     }
 
     @GetMapping("/madre/{madreId}")
-    @Transactional(readOnly = true)
     public ResponseEntity<List<Parto>> getPartosPorMadre(@PathVariable Long madreId, @AuthenticationPrincipal UserDetails userDetails) {
         try {
             User user = obtenerUsuario(userDetails);
@@ -84,7 +80,6 @@ public class PartoController {
     }
 
     @GetMapping("/{id}")
-    @Transactional(readOnly = true)
     public ResponseEntity<Parto> getPartoById(@PathVariable Long id, @AuthenticationPrincipal UserDetails userDetails) {
         try {
             User user = obtenerUsuario(userDetails);
@@ -103,7 +98,6 @@ public class PartoController {
     }
 
     @PostMapping
-    @Transactional
     public ResponseEntity<?> crearParto(@RequestBody java.util.Map<String, Object> partoData, @AuthenticationPrincipal UserDetails userDetails) {
         try {
             User user = obtenerUsuario(userDetails);

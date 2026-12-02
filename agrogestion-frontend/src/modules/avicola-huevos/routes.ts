@@ -12,6 +12,7 @@ import InsumosHuevosScreen from './screens/InsumosHuevosScreen';
 import ReportesHuevosScreen from './screens/ReportesHuevosScreen';
 import FinanzasDelModulo from '../../components/FinanzasDelModulo';
 import GestionPeriodosScreen from '../../components/GestionCampanasScreen';
+import AyudaAvicolaHuevosScreen from './screens/AyudaAvicolaHuevosScreen';
 
 /** Compatibilidad con enlaces antiguos a `/avicola-huevos/calendario`. (Sin JSX: este archivo es .ts) */
 const RedirigirCalendarioHuevosAlDashboard = () =>
@@ -89,5 +90,10 @@ export const avicolaHuevosRoutes: ModuleRoute[] = [
     path: '/avicola-huevos/configuracion/periodos',
     name: 'Períodos de gestión',
     component: GestionPeriodosScreen,
+  },
+  {
+    path: '/avicola-huevos/ayuda',
+    name: 'Ayuda',
+    component: AyudaAvicolaHuevosScreen,
   },
 ];

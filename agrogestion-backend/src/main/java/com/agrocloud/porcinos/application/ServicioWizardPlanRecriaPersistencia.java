@@ -2,9 +2,9 @@ package com.agrocloud.porcinos.application;
 
 
 
-import com.agrocloud.core.domain.Empresa;
+import com.agrocloud.core.application.port.ConsultaEmpresa;
 
-import com.agrocloud.core.infrastructure.EmpresaRepository;
+import com.agrocloud.core.domain.Empresa;
 
 import com.agrocloud.dto.porcinos.PlanRecriaEdicionRespuestaDto;
 
@@ -46,17 +46,17 @@ public class ServicioWizardPlanRecriaPersistencia {
 
 
 
-    private final EmpresaRepository empresaRepository;
+    private final ConsultaEmpresa consultaEmpresa;
 
     private final PlanRecriaEntityRepository planRecriaEntityRepository;
 
 
 
-    public ServicioWizardPlanRecriaPersistencia(EmpresaRepository empresaRepository,
+    public ServicioWizardPlanRecriaPersistencia(ConsultaEmpresa consultaEmpresa,
 
                                                 PlanRecriaEntityRepository planRecriaEntityRepository) {
 
-        this.empresaRepository = empresaRepository;
+        this.consultaEmpresa = consultaEmpresa;
 
         this.planRecriaEntityRepository = planRecriaEntityRepository;
 
@@ -70,7 +70,7 @@ public class ServicioWizardPlanRecriaPersistencia {
 
         validarNombrePlan(dto);
 
-        Empresa empresa = empresaRepository.findById(empresaId)
+        Empresa empresa = consultaEmpresa.porId(empresaId)
 
                 .orElseThrow(() -> new IllegalArgumentException("Empresa no encontrada"));
 
@@ -98,7 +98,7 @@ public class ServicioWizardPlanRecriaPersistencia {
 
     public List<PlanRecriaResumenDto> listarResumenes(Long empresaId) {
 
-        Empresa empresa = empresaRepository.findById(empresaId)
+        Empresa empresa = consultaEmpresa.porId(empresaId)
 
                 .orElseThrow(() -> new IllegalArgumentException("Empresa no encontrada"));
 
@@ -116,7 +116,7 @@ public class ServicioWizardPlanRecriaPersistencia {
 
     public PlanRecriaEdicionRespuestaDto obtenerParaEdicion(long planId, Long empresaId) {
 
-        Empresa empresa = empresaRepository.findById(empresaId)
+        Empresa empresa = consultaEmpresa.porId(empresaId)
 
                 .orElseThrow(() -> new IllegalArgumentException("Empresa no encontrada"));
 
@@ -150,7 +150,7 @@ public class ServicioWizardPlanRecriaPersistencia {
 
         validarNombrePlan(dto);
 
-        Empresa empresa = empresaRepository.findById(empresaId)
+        Empresa empresa = consultaEmpresa.porId(empresaId)
 
                 .orElseThrow(() -> new IllegalArgumentException("Empresa no encontrada"));
 
@@ -172,7 +172,7 @@ public class ServicioWizardPlanRecriaPersistencia {
 
     public void desactivarPlan(long planId, Long empresaId) {
 
-        Empresa empresa = empresaRepository.findById(empresaId)
+        Empresa empresa = consultaEmpresa.porId(empresaId)
 
                 .orElseThrow(() -> new IllegalArgumentException("Empresa no encontrada"));
 

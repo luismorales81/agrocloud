@@ -14,6 +14,7 @@ import VentasLecheScreen from './pages/VentasLecheScreen';
 import FinanzasDelModulo from '../../components/FinanzasDelModulo';
 import ReportesLecheriaScreen from './pages/ReportesLecheriaScreen';
 import ImportControlLecheroScreen from './pages/ImportControlLecheroScreen';
+import AyudaLecheriaScreen from './pages/AyudaLecheriaScreen';
 
 const ID_MODULO: ModuleId = 'lecheria';
 
@@ -105,5 +106,10 @@ export const lecheriaRoutes: ModuleRoute[] = [
     path: '/lecheria/configuracion/periodos',
     name: 'Períodos de gestión',
     component: envolverSiModuloLecheriaHabilitado(GestionPeriodosScreen),
+  },
+  {
+    path: '/lecheria/ayuda',
+    name: 'Ayuda',
+    component: envolverSiModuloLecheriaHabilitado(AyudaLecheriaScreen),
   },
 ];

@@ -90,9 +90,7 @@ const EstadosLoteAyuda: React.FC<EstadosLoteAyudaProps> = ({ onClose }) => {
               💡 ¿Cómo Funciona?
             </h3>
             <p style={{ margin: 0, color: '#1e3a8a', fontSize: '14px', lineHeight: '1.6' }}>
-              El sistema cambia <strong>automáticamente</strong> el estado de tus lotes según las labores que realizas.
-              Esto te ahorra tiempo y asegura que el flujo de trabajo sea correcto. Solo las acciones principales 
-              como <strong>Siembra</strong> y <strong>Cosecha</strong> requieren confirmación del usuario.
+              El lote cambia de estado por tres vías, y ninguna es un comentario. El <strong>tiempo</strong> (días desde la siembra, según el modo del estado) avanza solo. Un <strong>hito</strong> completado —siembra, cosecha o corte— puede abrir el estado siguiente si el modo es Tareas o Mixto. Enfermo, abandono o cosecha anticipada se confirman a mano. Riego, fertilización y monitoreo se repiten las veces que haga falta y no mueven el lote. Una labor solo planificada tampoco lo mueve.
             </p>
           </div>
 
@@ -111,55 +109,22 @@ const EstadosLoteAyuda: React.FC<EstadosLoteAyudaProps> = ({ onClose }) => {
               🔄 Ciclo Normal de Cultivo
             </h3>
             <pre style={{ margin: 0, color: '#1f2937', lineHeight: '1.8' }}>
-{`┌──────────────┐
-│  DISPONIBLE  │ ← Lote libre, sin cultivo
-└──────┬───────┘
-       │ 1️⃣  Primera labor de preparación (arado/rastra)
-       ↓
-┌──────────────┐
-│EN_PREPARACION│ ← Preparando el suelo
-└──────┬───────┘
-       │ 2️⃣  Completar 2 labores de preparación
-       ↓
-┌──────────────┐
-│  PREPARADO   │ ← Listo para sembrar
-└──────┬───────┘
-       │ 🌱 ACCIÓN: Sembrar (requiere confirmación)
-       ↓
-┌──────────────┐
-│   SEMBRADO   │ ← Cultivo recién plantado
-└──────┬───────┘
-       │ ⏱️  Después de 15 días o labores de desarrollo
-       ↓
-┌──────────────┐
-│EN_CRECIMIENTO│ ← Desarrollo vegetativo
-└──────┬───────┘
-       │ ⏱️  Después de 45 días desde siembra
-       ↓
-┌──────────────┐
-│ EN_FLORACION │ ← Cultivo floreciendo
-└──────┬───────┘
-       │ ⏱️  Después de 65 días desde siembra
-       ↓
-┌────────────────┐
-│EN_FRUTIFICACION│ ← Formación de granos/frutos
-└────────┬───────┘
-         │ ⏱️  Después de 100 días desde siembra
-         ↓
-┌────────────────┐
-│LISTO_PARA_     │ ← ¡Momento óptimo de cosecha!
-│    COSECHA     │
-└────────┬───────┘
-         │ 🌾 ACCIÓN: Cosechar
-         ↓
-┌────────────────┐
-│   COSECHADO    │ ← Cultivo recolectado
-└────────┬───────┘
-         │ 3️⃣  Primera labor de preparación
-         ↓
-┌────────────────┐
-│ EN_PREPARACION │ ← Nuevo ciclo comienza...
-└────────────────┘`}
+{`1. La labor cambia de estado (planificada → completada).
+2. Al completar, se recalcula el lote. Un comentario no dispara ese paso.
+
+Orden del recálculo:
+  estado fijado a mano, si no hubo siembra o cosecha posterior
+  → cosecha vigente del ciclo
+  → sin siembra COMPLETADA: estado inicial
+  → siembra COMPLETADA: sembrado
+  → según el modo del estado:
+       Tiempo: días desde la siembra
+       Tareas: hitos completados de este ciclo
+       Mixto: días y, si corresponde, un hito
+       Evento: solo siembra, cosecha o cambio manual
+
+Riego, fertilización y monitoreo no mueven el lote.
+Una labor planificada tampoco.`}
             </pre>
           </div>
 
@@ -177,7 +142,7 @@ const EstadosLoteAyuda: React.FC<EstadosLoteAyudaProps> = ({ onClose }) => {
                 emoji="🟢"
                 descripcion="Lote libre, listo para nuevo ciclo"
                 labores={['🚜 Arado', '🔧 Rastra', '🌿 Fertilización', '👁️ Monitoreo']}
-                transicion="→ EN_PREPARACION al hacer primera labor de preparación"
+                transicion="Sigue así hasta una siembra completada. Preparar el suelo no lo cambia."
               />
 
               {/* EN_PREPARACION */}
@@ -187,7 +152,7 @@ const EstadosLoteAyuda: React.FC<EstadosLoteAyudaProps> = ({ onClose }) => {
                 emoji="🔵"
                 descripcion="Preparando el suelo para siembra"
                 labores={['🚜 Arado', '🔧 Rastra', '🌿 Fertilización', '👁️ Monitoreo']}
-                transicion="→ PREPARADO cuando se completan 2 labores de preparación"
+                transicion="No sale de acá por cantidad de labores. Sale por los días del esquema, por un hito o a mano."
               />
 
               {/* PREPARADO */}
@@ -197,7 +162,7 @@ const EstadosLoteAyuda: React.FC<EstadosLoteAyudaProps> = ({ onClose }) => {
                 emoji="🟣"
                 descripcion="Listo para sembrar"
                 labores={['🌱 Siembra (principal)', '🌿 Fertilización', '👁️ Monitoreo']}
-                transicion="→ SEMBRADO al realizar la siembra"
+                transicion="→ Sembrado solo cuando la labor de siembra queda Completada."
               />
 
               {/* SEMBRADO */}
@@ -207,7 +172,7 @@ const EstadosLoteAyuda: React.FC<EstadosLoteAyudaProps> = ({ onClose }) => {
                 emoji="🔵"
                 descripcion="Cultivo recién plantado (0-15 días)"
                 labores={['💧 Riego', '🌿 Fertilización', '💨 Pulverización', '👁️ Monitoreo']}
-                transicion="→ EN_CRECIMIENTO después de 15 días o labores de desarrollo"
+                transicion="Con esquema, a los días mínimos si el modo es Tiempo o Mixto. Sin esquema, a los 15 días. Un riego no adelanta."
               />
 
               {/* EN_CRECIMIENTO */}
@@ -217,7 +182,7 @@ const EstadosLoteAyuda: React.FC<EstadosLoteAyudaProps> = ({ onClose }) => {
                 emoji="🔵"
                 descripcion="Desarrollo vegetativo activo (15-45 días)"
                 labores={['💧 Riego', '🌿 Fertilización', '💨 Pulverización', '🌾 Desmalezado', '🧪 Herbicida', '🐛 Insecticida', '👁️ Monitoreo']}
-                transicion="→ EN_FLORACION después de 45 días desde siembra"
+                transicion="Con esquema, a los días que configuraste. Sin esquema, a los 45 días desde la siembra."
               />
 
               {/* EN_FLORACION */}
@@ -227,7 +192,7 @@ const EstadosLoteAyuda: React.FC<EstadosLoteAyudaProps> = ({ onClose }) => {
                 emoji="🟡"
                 descripcion="Cultivo en floración (45-65 días)"
                 labores={['💧 Riego', '💨 Pulverización', '🐛 Insecticida', '👁️ Monitoreo']}
-                transicion="→ EN_FRUTIFICACION después de 65 días desde siembra"
+                transicion="Solo si el esquema tiene este estado y sus días o su hito. No hay un salto fijo a los 65 días."
               />
 
               {/* EN_FRUTIFICACION */}
@@ -237,7 +202,7 @@ const EstadosLoteAyuda: React.FC<EstadosLoteAyudaProps> = ({ onClose }) => {
                 emoji="🟠"
                 descripcion="Formación de granos/frutos (65-100 días)"
                 labores={['💧 Riego (crítico)', '💨 Pulverización', '🐛 Insecticida', '👁️ Monitoreo']}
-                transicion="→ LISTO_PARA_COSECHA después de 100 días desde siembra"
+                transicion="Con esquema, a los días configurados. Sin esquema, a los 100 días. La cosecha planificada no alcanza."
               />
 
               {/* LISTO_PARA_COSECHA */}
@@ -247,7 +212,7 @@ const EstadosLoteAyuda: React.FC<EstadosLoteAyudaProps> = ({ onClose }) => {
                 emoji="⭐"
                 descripcion="¡Momento óptimo para cosechar!"
                 labores={['🌾 Cosecha (principal)', '👁️ Monitoreo']}
-                transicion="→ COSECHADO al realizar la cosecha"
+                transicion="→ Cosechado cuando la cosecha está Completada o registrada en el historial del ciclo."
                 destacado={true}
               />
 
@@ -258,7 +223,7 @@ const EstadosLoteAyuda: React.FC<EstadosLoteAyudaProps> = ({ onClose }) => {
                 emoji="🟣"
                 descripcion="Cosecha completada"
                 labores={['🚜 Arado', '🔧 Rastra', '👁️ Monitoreo']}
-                transicion="→ EN_PREPARACION al hacer labor de preparación (nuevo ciclo)"
+                transicion="No vuelve a preparación por una labor de mantenimiento. El ciclo nuevo empieza con otra siembra completada."
               />
 
               {/* EN_DESCANSO */}
@@ -268,7 +233,7 @@ const EstadosLoteAyuda: React.FC<EstadosLoteAyudaProps> = ({ onClose }) => {
                 emoji="⚪"
                 descripcion="Recuperación del suelo (30+ días)"
                 labores={['👁️ Monitoreo']}
-                transicion="→ EN_PREPARACION después de 30 días + labor de preparación"
+                transicion="Sale cuando el esquema lo indica o cuando confirmás el cambio. No alcanza con esperar 30 días y una labor."
               />
 
               {/* ENFERMO */}
@@ -278,7 +243,7 @@ const EstadosLoteAyuda: React.FC<EstadosLoteAyudaProps> = ({ onClose }) => {
                 emoji="🔴"
                 descripcion="Cultivo con problemas - Requiere atención"
                 labores={['💨 Pulverización', '🧪 Herbicida', '🐛 Insecticida', '👁️ Monitoreo']}
-                transicion="→ Estado de cultivo correspondiente después de 2 tratamientos"
+                transicion="Se entra y se sale confirmando el cambio. Dos tratamientos no lo devuelven solos al cultivo."
                 alerta={true}
               />
 
@@ -289,7 +254,7 @@ const EstadosLoteAyuda: React.FC<EstadosLoteAyudaProps> = ({ onClose }) => {
                 emoji="⚫"
                 descripcion="Lote fuera de uso temporal"
                 labores={['👁️ Monitoreo']}
-                transicion="→ EN_PREPARACION al hacer labor de preparación (reactivación)"
+                transicion="Se sale confirmando el cambio. Una labor de preparación no lo reactiva sola."
               />
             </div>
           </div>

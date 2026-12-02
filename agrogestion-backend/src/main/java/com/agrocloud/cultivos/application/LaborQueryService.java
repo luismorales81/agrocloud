@@ -6,10 +6,10 @@ import com.agrocloud.core.domain.Empresa;
 import com.agrocloud.core.domain.Role;
 import com.agrocloud.cultivos.domain.Labor;
 import com.agrocloud.model.enums.Rol;
-import com.agrocloud.model.enums.RolEmpresa;
 import com.agrocloud.cultivos.infrastructure.LaborRepository;
 import com.agrocloud.cultivos.infrastructure.PlotRepository;
 import com.agrocloud.core.application.UserService;
+import com.agrocloud.core.security.ServicioSeguridadContexto;
 import com.agrocloud.config.CampanaRequestContext;
 import com.agrocloud.core.application.CampanaContextService;
 import com.agrocloud.cultivos.domain.CicloCultivo;
@@ -19,6 +19,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -40,6 +41,9 @@ public class LaborQueryService {
 
     @Autowired
     private UserService userService;
+
+    @Autowired
+    private ServicioSeguridadContexto servicioSeguridadContexto;
 
     @Autowired
     @Qualifier("campanaContextServiceCore")
@@ -64,17 +68,14 @@ public class LaborQueryService {
                         return activo != null && activo;
                     })
                     .toList();
-        } else if (user.esAdministradorEmpresa(user.getEmpresa() != null ? user.getEmpresa().getId() : null) ||
-                   user.tieneRolEnEmpresa(RolEmpresa.JEFE_CAMPO) ||
-                   user.tieneRolEnEmpresa(RolEmpresa.OPERARIO) ||
-                   user.tieneRolEnEmpresa(RolEmpresa.CONSULTOR_EXTERNO)) {
-            Empresa empresa = user.getEmpresa();
-            if (empresa == null) {
+        } else if (user.veDatosDeTodaLaEmpresa(idEmpresaParaListar(user))) {
+            Long empresaId = idEmpresaParaListar(user);
+            if (empresaId == null) {
                 return new ArrayList<>();
             }
             List<User> todosUsuarios = userService.findAll();
             List<User> usuariosEmpresa = todosUsuarios.stream()
-                    .filter(u -> u.perteneceAEmpresa(empresa.getId()))
+                    .filter(u -> u.perteneceAEmpresa(empresaId))
                     .collect(Collectors.toList());
             lotesUsuario = new ArrayList<>();
             for (User userEmpresa : usuariosEmpresa) {
@@ -162,13 +163,20 @@ public class LaborQueryService {
     }
 
     private boolean perteneceAMismaEmpresa(User usuario, Plot lote) {
-        Empresa empresaUsuario = usuario.getEmpresa();
-        if (empresaUsuario != null) {
-            Long empresaUsuarioId = empresaUsuario.getId();
+        Long empresaUsuarioId = idEmpresaParaListar(usuario);
+        if (empresaUsuarioId != null) {
             Long empresaLote = obtenerEmpresaDelLote(lote);
             return empresaUsuarioId.equals(empresaLote);
         }
         return true;
+    }
+
+    private Long idEmpresaParaListar(User user) {
+        java.util.Optional<Long> cabecera = servicioSeguridadContexto.idEmpresaDeCabecera();
+        if (cabecera.isPresent()) {
+            return cabecera.get();
+        }
+        return user.getEmpresa() != null ? user.getEmpresa().getId() : null;
     }
 
     private Long obtenerEmpresaDelLote(Plot lote) {
@@ -223,6 +231,86 @@ public class LaborQueryService {
                 return false;
             default:
                 return false;
+        }
+    }
+
+    /**
+     * Labores activas del calendario filtradas por rango de fechas en BD.
+     */
+    public List<Labor> getLaboresCalendarioPorRango(User user, LocalDate desde, LocalDate hasta) {
+        List<Long> loteIds = getLoteIdsByUser(user);
+        if (loteIds.isEmpty()) {
+            return List.of();
+        }
+        return laborRepository.findActivasCalendarioByLoteIdInAndFechaInicioBetween(loteIds, desde, hasta);
+    }
+
+    /**
+     * Listar labores del usuario con filtros (spec SDD): fecha_desde, fecha_hasta, lote_id, estado, overdue.
+     */
+    public List<Labor> getLaboresConFiltros(User user, LocalDate fechaDesde, LocalDate fechaHasta,
+                                            Long loteId, String estado, Boolean soloVencidas) {
+        List<Long> loteIds = getLoteIdsByUser(user);
+        if (loteIds.isEmpty()) {
+            return List.of();
+        }
+        Labor.EstadoLabor estadoEnum = mapearEstadoFiltro(estado);
+        boolean vencidas = Boolean.TRUE.equals(soloVencidas);
+        if (loteId == null && estadoEnum == null && !vencidas && fechaDesde == null && fechaHasta == null) {
+            return laborRepository.findByLoteIdInWithFetch(loteIds);
+        }
+        return laborRepository.findActivasFiltradasByLoteIdIn(
+                loteIds, loteId, estadoEnum, vencidas, fechaDesde, fechaHasta, null);
+    }
+
+    /**
+     * Obtener labores por lote
+     */
+    public List<Labor> getLaboresByLote(Long loteId, User usuario) {
+        Optional<Plot> lote = plotRepository.findById(loteId);
+
+        if (lote.isPresent() && tieneAccesoAlLote(lote.get(), usuario)) {
+            return laborRepository.findByLoteIdOrderByFechaInicioDesc(loteId);
+        }
+
+        return List.of();
+    }
+
+    /**
+     * Contar labores por usuario
+     */
+    public long contarLaboresPorUsuario(User usuario) {
+        List<Plot> lotesUsuario = plotRepository.findAccessibleByUser(usuario);
+
+        List<Long> loteIds = lotesUsuario.stream()
+            .map(Plot::getId)
+            .toList();
+
+        if (loteIds.isEmpty()) {
+            return 0;
+        }
+
+        return laborRepository.countByLoteIdIn(loteIds);
+    }
+
+    private Labor.EstadoLabor mapearEstadoFiltro(String estado) {
+        if (estado == null || estado.isBlank() || "vencidas".equalsIgnoreCase(estado.trim())) {
+            return null;
+        }
+        if ("REALIZADA".equalsIgnoreCase(estado.trim())) {
+            return Labor.EstadoLabor.COMPLETADA;
+        }
+        try {
+            return Labor.EstadoLabor.valueOf(estado.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            return switch (estado.trim().toLowerCase()) {
+                case "planificada" -> Labor.EstadoLabor.PLANIFICADA;
+                case "en_progreso" -> Labor.EstadoLabor.EN_PROGRESO;
+                case "completada", "realizada" -> Labor.EstadoLabor.COMPLETADA;
+                case "cancelada" -> Labor.EstadoLabor.CANCELADA;
+                case "anulada" -> Labor.EstadoLabor.ANULADA;
+                default -> null;
+            };
         }
     }
 }

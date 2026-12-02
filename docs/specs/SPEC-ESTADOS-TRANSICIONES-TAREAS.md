@@ -1,6 +1,6 @@
 # SPEC: Unificación y usabilidad de estados, transiciones y tareas
 
-**Estado:** Aprobada (implementación solicitada por el usuario)  
+**Estado:** Aprobada. La regla de avance por tareas obligatorias quedó reemplazada por `SPEC-AVANCE-ESTADO-LOTE.md`.  
 **Módulo:** Cultivos  
 **Fecha:** 2025-06-19
 

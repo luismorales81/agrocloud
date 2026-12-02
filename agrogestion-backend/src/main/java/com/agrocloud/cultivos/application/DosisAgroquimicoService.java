@@ -11,12 +11,11 @@ import com.agrocloud.core.inventory.domain.Insumo;
 import com.agrocloud.cultivos.domain.DosisAgroquimico;
 import com.agrocloud.cultivos.domain.Plot;
 import com.agrocloud.model.enums.UnidadDosis;
-import com.agrocloud.core.inventory.infrastructure.InsumoRepository;
+import com.agrocloud.core.application.port.ConsultaInsumo;
 import com.agrocloud.cultivos.infrastructure.DosisAgroquimicoRepository;
 import com.agrocloud.cultivos.infrastructure.PlotRepository;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,8 +31,7 @@ public class DosisAgroquimicoService {
     private DosisAgroquimicoRepository dosisRepository;
 
     @Autowired
-    @Qualifier("insumoRepositoryInventario")
-        private InsumoRepository insumoRepository;
+    private ConsultaInsumo consultaInsumo;
 
     @Autowired
     private PlotRepository plotRepository;
@@ -63,7 +61,7 @@ public class DosisAgroquimicoService {
     public DosisAgroquimicoResponse createDosis(Long insumoId, @Valid DosisAgroquimicoRequest request) {
         try {
             System.out.println("[DOSIS_SERVICE] Creando dosis para insumo: " + insumoId);
-            Insumo insumo = insumoRepository.findById(insumoId)
+            Insumo insumo = consultaInsumo.porId(insumoId)
                     .orElseThrow(() -> new RuntimeException("Insumo no encontrado"));
             System.out.println("[DOSIS_SERVICE] Insumo encontrado: " + insumo.getNombre());
 
@@ -132,7 +130,7 @@ public class DosisAgroquimicoService {
     // Cálculo de cantidad necesaria
     public CalcularCantidadResponse calcularCantidadNecesaria(@Valid CalcularCantidadRequest request) {
         // Obtener insumo (agroquímico)
-        Insumo insumo = insumoRepository.findById(request.getInsumoId())
+        Insumo insumo = consultaInsumo.porId(request.getInsumoId())
                 .orElseThrow(() -> new RuntimeException("Insumo no encontrado"));
 
         // Obtener lote

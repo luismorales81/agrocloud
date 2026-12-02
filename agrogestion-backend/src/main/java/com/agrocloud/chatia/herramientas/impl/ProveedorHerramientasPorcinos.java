@@ -1,8 +1,8 @@
 package com.agrocloud.chatia.herramientas.impl;
 
 import com.agrocloud.chatia.herramientas.*;
+import com.agrocloud.core.application.port.ConsultaPorcinosChat;
 import com.agrocloud.porcinos.model.entity.*;
-import com.agrocloud.porcinos.repository.*;
 import org.springframework.stereotype.Component;
 
 import java.util.*;
@@ -11,23 +11,10 @@ import java.util.stream.Collectors;
 @Component
 public class ProveedorHerramientasPorcinos implements ProveedorHerramientasChatIa {
 
-    private final PorcinosLoteRepository loteRepository;
-    private final PorcinosConsumoRepository consumoRepository;
-    private final PorcinosEventoSanitarioRepository eventoSanitarioRepository;
-    private final PorcinosVentaRepository ventaRepository;
-    private final PorcinosPesadaRepository pesadaRepository;
+    private final ConsultaPorcinosChat consultaPorcinosChat;
 
-    public ProveedorHerramientasPorcinos(
-            PorcinosLoteRepository loteRepository,
-            PorcinosConsumoRepository consumoRepository,
-            PorcinosEventoSanitarioRepository eventoSanitarioRepository,
-            PorcinosVentaRepository ventaRepository,
-            PorcinosPesadaRepository pesadaRepository) {
-        this.loteRepository = loteRepository;
-        this.consumoRepository = consumoRepository;
-        this.eventoSanitarioRepository = eventoSanitarioRepository;
-        this.ventaRepository = ventaRepository;
-        this.pesadaRepository = pesadaRepository;
+    public ProveedorHerramientasPorcinos(ConsultaPorcinosChat consultaPorcinosChat) {
+        this.consultaPorcinosChat = consultaPorcinosChat;
     }
 
     @Override
@@ -62,7 +49,7 @@ public class ProveedorHerramientasPorcinos implements ProveedorHerramientasChatI
 
     private List<Map<String, Object>> listarLotes(ContextoConsultaChatIa ctx, Map<String, Object> args) {
         int limite = HerramientasUtil.resolverLimite(args);
-        List<PorcinosLote> lotes = loteRepository.listarPorEmpresaIdYCampanaId(ctx.getEmpresaId(), ctx.getCampanaId());
+        List<PorcinosLote> lotes = consultaPorcinosChat.lotesPorEmpresaYCampana(ctx.getEmpresaId(), ctx.getCampanaId());
         return lotes.stream().limit(limite).map(this::mapaLote).collect(Collectors.toList());
     }
 
@@ -70,8 +57,8 @@ public class ProveedorHerramientasPorcinos implements ProveedorHerramientasChatI
         int limite = HerramientasUtil.resolverLimite(args);
         PorcinosLote lote = resolverLote(ctx, args);
         List<PorcinosConsumo> consumos = lote != null
-                ? consumoRepository.listarPorLoteIdYEmpresaId(lote.getId(), ctx.getEmpresaId())
-                : consumoRepository.listarPorEmpresaId(ctx.getEmpresaId());
+                ? consultaPorcinosChat.consumosPorLote(lote.getId(), ctx.getEmpresaId())
+                : consultaPorcinosChat.consumosPorEmpresa(ctx.getEmpresaId());
         return consumos.stream().limit(limite).map(c -> {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("fecha", c.getFecha() != null ? c.getFecha().toString() : null);
@@ -83,7 +70,7 @@ public class ProveedorHerramientasPorcinos implements ProveedorHerramientasChatI
 
     private List<Map<String, Object>> eventosSanitarios(ContextoConsultaChatIa ctx, Map<String, Object> args) {
         int limite = HerramientasUtil.resolverLimite(args);
-        return eventoSanitarioRepository.listarPorEmpresaId(ctx.getEmpresaId()).stream()
+        return consultaPorcinosChat.eventosPorEmpresa(ctx.getEmpresaId()).stream()
                 .limit(limite)
                 .map(e -> {
                     Map<String, Object> m = new LinkedHashMap<>();
@@ -96,7 +83,7 @@ public class ProveedorHerramientasPorcinos implements ProveedorHerramientasChatI
 
     private List<Map<String, Object>> ventas(ContextoConsultaChatIa ctx, Map<String, Object> args) {
         int limite = HerramientasUtil.resolverLimite(args);
-        return ventaRepository.listarPorEmpresaId(ctx.getEmpresaId()).stream()
+        return consultaPorcinosChat.ventasPorEmpresa(ctx.getEmpresaId()).stream()
                 .limit(limite)
                 .map(v -> {
                     Map<String, Object> m = new LinkedHashMap<>();
@@ -110,7 +97,7 @@ public class ProveedorHerramientasPorcinos implements ProveedorHerramientasChatI
 
     private List<Map<String, Object>> pesadas(ContextoConsultaChatIa ctx, Map<String, Object> args) {
         int limite = HerramientasUtil.resolverLimite(args);
-        return pesadaRepository.listarPorEmpresaId(ctx.getEmpresaId()).stream()
+        return consultaPorcinosChat.pesadasPorEmpresa(ctx.getEmpresaId()).stream()
                 .limit(limite)
                 .map(p -> {
                     Map<String, Object> m = new LinkedHashMap<>();
@@ -126,7 +113,7 @@ public class ProveedorHerramientasPorcinos implements ProveedorHerramientasChatI
         if (nombre == null || nombre.isBlank()) {
             return null;
         }
-        return loteRepository.listarPorEmpresaIdYCampanaId(ctx.getEmpresaId(), ctx.getCampanaId()).stream()
+        return consultaPorcinosChat.lotesPorEmpresaYCampana(ctx.getEmpresaId(), ctx.getCampanaId()).stream()
                 .filter(l -> l.getNombre() != null && (l.getNombre().equalsIgnoreCase(nombre)
                         || l.getNombre().toLowerCase().contains(nombre.toLowerCase())
                         || String.valueOf(l.getId()).equals(nombre)))

@@ -1,6 +1,8 @@
 package com.agrocloud.porcinos.application;
 
 import com.agrocloud.core.application.EmpresaContextService;
+import com.agrocloud.core.application.port.ConsultaComponentesReceta;
+import com.agrocloud.core.application.port.DescuentoIngredientesReceta;
 import com.agrocloud.core.domain.User;
 import com.agrocloud.core.inventory.application.InventoryService;
 import com.agrocloud.core.inventory.domain.InventoryOrigin;
@@ -8,9 +10,7 @@ import com.agrocloud.core.inventory.domain.InventoryResult;
 import com.agrocloud.core.inventory.domain.ComponenteInsumoCompuesto;
 import com.agrocloud.core.inventory.domain.InsumoCompuesto;
 import com.agrocloud.porcinos.domain.EventoSanitario;
-import com.agrocloud.core.inventory.infrastructure.ComponenteInsumoCompuestoRepository;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,7 +22,7 @@ import java.util.List;
  * Delega todo el control de stock en core.inventory (InventoryService).
  */
 @Service
-public class InventarioPorcinoService {
+public class InventarioPorcinoService implements DescuentoIngredientesReceta {
 
     @Autowired
     private InventoryService inventoryService;
@@ -31,8 +31,7 @@ public class InventarioPorcinoService {
     private EmpresaContextService empresaContextService;
 
     @Autowired
-    @Qualifier("componenteInsumoCompuestoRepositoryInventario")
-        private ComponenteInsumoCompuestoRepository componenteRepository;
+    private ConsultaComponentesReceta consultaComponentesReceta;
 
     @Transactional
     public void descontarStockEventoSanitario(Long insumoId, BigDecimal cantidad,
@@ -69,6 +68,7 @@ public class InventarioPorcinoService {
     }
 
     @Transactional
+    @Override
     public void descontarIngredientesReceta(InsumoCompuesto insumoCompuesto, BigDecimal cantidadPreparada, User usuario) {
         if (insumoCompuesto == null || insumoCompuesto.getId() == null) {
             throw new IllegalArgumentException("La receta es obligatoria");
@@ -82,7 +82,7 @@ public class InventarioPorcinoService {
         }
         if (empresaId == null) throw new IllegalArgumentException("No se pudo determinar la empresa");
 
-        List<ComponenteInsumoCompuesto> componentes = componenteRepository.findByInsumoCompuesto(insumoCompuesto);
+        List<ComponenteInsumoCompuesto> componentes = consultaComponentesReceta.deReceta(insumoCompuesto);
         if (componentes.isEmpty()) throw new IllegalArgumentException("La receta no tiene ingredientes configurados");
 
         for (ComponenteInsumoCompuesto componente : componentes) {

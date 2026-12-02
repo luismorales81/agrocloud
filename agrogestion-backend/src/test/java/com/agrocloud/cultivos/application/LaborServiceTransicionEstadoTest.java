@@ -13,6 +13,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.Mockito;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDate;
 import java.util.Optional;
@@ -74,6 +75,12 @@ class LaborServiceTransicionEstadoTest {
         laborCancelada.setFechaInicio(LocalDate.now().plusDays(2));
         laborCancelada.setActivo(true);
         laborCancelada.setLote(null);
+
+        SolapamientoLabor solapamiento = new SolapamientoLabor(laborRepository);
+        ReflectionTestUtils.setField(laborService, "solapamientoLabor", solapamiento);
+        ReflectionTestUtils.setField(laborService, "edicionLabor", new EdicionLabor(
+                laborRepository, plotRepository, null, null, null, null, null, transicionEstadoService,
+                null, null, null, solapamiento));
     }
 
     @Test

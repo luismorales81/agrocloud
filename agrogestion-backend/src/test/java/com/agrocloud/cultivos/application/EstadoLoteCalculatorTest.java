@@ -127,22 +127,46 @@ class EstadoLoteCalculatorTest {
     }
 
     @Nested
-    @DisplayName("8) Labor ABANDONO activa → ABANDONADO (prioridad sobre historial)")
-    class AbandonoPrioritario {
+    @DisplayName("8) El texto de abandono no cambia el estado")
+    class AbandonoNoSeLeeDelTexto {
         @Test
-        void conLaborAbandonoActiva_devuelveABANDONADO() {
+        void conLaborQueMencionaAbandono_sinSiembra_devuelveDISPONIBLE() {
             Plot lote = loteVacio();
             List<Labor> labores = List.of(laborAbandono());
             EstadoLote resultado = EstadoLoteCalculator.calcularEstado(lote, labores, Optional.empty());
-            assertThat(resultado).isEqualTo(EstadoLote.ABANDONADO);
+            assertThat(resultado).isEqualTo(EstadoLote.DISPONIBLE);
         }
 
         @Test
-        void conLaborAbandonoYHistorialVigente_prioridadAbandono_devuelveABANDONADO() {
+        void conMencionDeAbandonoYCosechaVigente_laCosechaManda() {
             Plot lote = loteVacio();
             List<Labor> labores = List.of(laborAbandono());
             EstadoLote resultado = EstadoLoteCalculator.calcularEstado(lote, labores, Optional.of(new HistorialCosecha()));
-            assertThat(resultado).isEqualTo(EstadoLote.ABANDONADO);
+            assertThat(resultado).isEqualTo(EstadoLote.COSECHADO);
+        }
+    }
+
+    @Nested
+    @DisplayName("Siembra o cosecha planificada no mueven el estado")
+    class LaborPlanificada {
+        @Test
+        void siembraPlanificada_devuelveDISPONIBLE() {
+            Plot lote = loteConFechaSiembra(20);
+            Labor planificada = laborActiva(Labor.TipoLabor.SIEMBRA);
+            planificada.setEstado(Labor.EstadoLabor.PLANIFICADA);
+            EstadoLote resultado = EstadoLoteCalculator.calcularEstado(lote, List.of(planificada), Optional.empty());
+            assertThat(resultado).isEqualTo(EstadoLote.DISPONIBLE);
+        }
+
+        @Test
+        void riegoCompletado_noAdelantaElCalendario() {
+            Plot lote = loteConFechaSiembra(10);
+            List<Labor> labores = List.of(
+                    laborActiva(Labor.TipoLabor.SIEMBRA),
+                    laborActiva(Labor.TipoLabor.RIEGO)
+            );
+            EstadoLote resultado = EstadoLoteCalculator.calcularEstado(lote, labores, Optional.empty());
+            assertThat(resultado).isEqualTo(EstadoLote.SEMBRADO);
         }
     }
 

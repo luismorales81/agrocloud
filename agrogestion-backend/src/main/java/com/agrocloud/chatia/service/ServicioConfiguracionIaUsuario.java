@@ -5,8 +5,8 @@ import com.agrocloud.chatia.dto.ChatIaConfiguracionRespuesta;
 import com.agrocloud.chatia.dto.ChatIaConfiguracionSolicitud;
 import com.agrocloud.chatia.dto.ChatIaEstadoRespuesta;
 import com.agrocloud.chatia.infrastructure.UsuarioConfiguracionIaRepository;
+import com.agrocloud.core.application.port.ConsultaUsuario;
 import com.agrocloud.core.domain.User;
-import com.agrocloud.core.infrastructure.UserRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,7 +27,7 @@ public class ServicioConfiguracionIaUsuario {
     );
 
     private final UsuarioConfiguracionIaRepository repositorio;
-    private final UserRepository userRepository;
+    private final ConsultaUsuario consultaUsuario;
     private final ServicioCifradoClaves servicioCifrado;
     private final ServicioClienteGemini servicioClienteGemini;
     private final String claveApiProyecto;
@@ -36,14 +36,14 @@ public class ServicioConfiguracionIaUsuario {
 
     public ServicioConfiguracionIaUsuario(
             UsuarioConfiguracionIaRepository repositorio,
-            UserRepository userRepository,
+            ConsultaUsuario consultaUsuario,
             ServicioCifradoClaves servicioCifrado,
             ServicioClienteGemini servicioClienteGemini,
             @Value("${ia.gemini.api-key:}") String claveApiProyecto,
             @Value("${ia.gemini.habilitado:true}") boolean iaProyectoHabilitada,
             @Value("${ia.gemini.model:gemini-flash-latest}") String modeloProyecto) {
         this.repositorio = repositorio;
-        this.userRepository = userRepository;
+        this.consultaUsuario = consultaUsuario;
         this.servicioCifrado = servicioCifrado;
         this.servicioClienteGemini = servicioClienteGemini;
         this.claveApiProyecto = claveApiProyecto != null ? claveApiProyecto.trim() : "";
@@ -108,7 +108,7 @@ public class ServicioConfiguracionIaUsuario {
             throw new IllegalArgumentException("La clave API de Gemini no es válida o el modelo no está disponible.");
         }
 
-        User usuario = userRepository.findById(usuarioId)
+        User usuario = consultaUsuario.porId(usuarioId)
                 .orElseThrow(() -> new IllegalStateException("Usuario no encontrado"));
 
         UsuarioConfiguracionIa config = existente.orElseGet(() -> {

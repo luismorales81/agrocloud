@@ -1,28 +1,31 @@
 package com.agrocloud.trazabilidad.application;
 
 import com.agrocloud.avicola.crianza.model.entity.*;
-import com.agrocloud.avicola.crianza.repository.*;
 import com.agrocloud.avicola.huevos.model.entity.AvicolaHuevoConsumo;
 import com.agrocloud.avicola.huevos.model.entity.AvicolaHuevoEventoSanitario;
 import com.agrocloud.avicola.huevos.model.entity.AvicolaHuevoLote;
 import com.agrocloud.avicola.huevos.model.entity.AvicolaHuevoProduccionDiaria;
-import com.agrocloud.avicola.huevos.repository.AvicolaHuevoConsumoRepository;
-import com.agrocloud.avicola.huevos.repository.AvicolaHuevoEventoSanitarioRepository;
-import com.agrocloud.avicola.huevos.repository.AvicolaHuevoLoteRepository;
-import com.agrocloud.avicola.huevos.repository.AvicolaHuevoProduccionDiariaRepository;
 import com.agrocloud.avicola.ponedoras.model.entity.*;
-import com.agrocloud.avicola.ponedoras.repository.*;
 import com.agrocloud.core.domain.Empresa;
 import com.agrocloud.core.domain.Campana;
 import com.agrocloud.core.application.CampanaContextService;
+import com.agrocloud.core.application.port.ConsultaCrianzaTrazabilidad;
+import com.agrocloud.core.application.port.ConsultaCultivosTrazabilidad;
+import com.agrocloud.core.application.port.ConsultaFeedlotTrazabilidad;
+import com.agrocloud.core.application.port.ConsultaHuevosTrazabilidad;
+import com.agrocloud.core.application.port.ConsultaPonedorasTrazabilidad;
+import com.agrocloud.core.application.port.ConsultaPorcinosTrazabilidad;
 import com.agrocloud.cultivos.domain.Plot;
-import com.agrocloud.cultivos.infrastructure.PlotRepository;
 import com.agrocloud.cultivos.domain.HistorialCosecha;
+import com.agrocloud.feedlot.model.dto.FeedlotCloseoutRespuesta;
+import com.agrocloud.feedlot.model.entity.FeedlotConsumo;
+import com.agrocloud.feedlot.model.entity.FeedlotEventoSanitario;
+import com.agrocloud.feedlot.model.entity.FeedlotLote;
+import com.agrocloud.feedlot.model.entity.FeedlotMuerte;
+import com.agrocloud.feedlot.model.entity.FeedlotPesada;
+import com.agrocloud.feedlot.model.entity.FeedlotVenta;
 import com.agrocloud.porcinos.domain.*;
-import com.agrocloud.porcinos.infrastructure.*;
 import com.agrocloud.cultivos.domain.AplicacionAgroquimica;
-import com.agrocloud.cultivos.infrastructure.AplicacionAgroquimicaRepository;
-import com.agrocloud.cultivos.infrastructure.HistorialCosechaRepository;
 import com.agrocloud.trazabilidad.domain.TrazabilidadCertificacion;
 import com.agrocloud.trazabilidad.dto.HechosExpedienteTrazabilidad;
 import com.agrocloud.trazabilidad.dto.HechosTrazabilidadDocumento;
@@ -52,37 +55,12 @@ public class TrazabilidadExpedienteConstruccionService {
     @Autowired
     @Qualifier("campanaContextServiceCore")
     private CampanaContextService campanaContextService;
-    @Autowired private HistorialCosechaRepository historialCosechaRepository;
-    @Autowired private AplicacionAgroquimicaRepository aplicacionAgroquimicaRepository;
-    @Autowired private PlotRepository plotRepository;
-    @Autowired private RecriaRepository recriaRepository;
-    @Autowired private VentaPorcinoRepository ventaPorcinoRepository;
-    @Autowired private RegistroPesoRepository registroPesoRepository;
-    @Autowired private MuerteRecriaRepository muerteRecriaRepository;
-    @Autowired private ConsumoDiarioAutomaticoRepository consumoDiarioAutomaticoRepository;
-    @Autowired private AvicolaHuevoLoteRepository avicolaHuevoLoteRepository;
-    @Autowired private AvicolaHuevoProduccionDiariaRepository avicolaHuevoProduccionDiariaRepository;
-    @Autowired private AvicolaHuevoConsumoRepository avicolaHuevoConsumoRepository;
-    @Autowired private AvicolaHuevoEventoSanitarioRepository avicolaHuevoEventoSanitarioRepository;
-    @Autowired private AvicolaLoteRepository avicolaLoteRepository;
-    @Autowired private AvicolaPesadaRepository avicolaPesadaRepository;
-    @Autowired private AvicolaConsumoRepository avicolaConsumoRepository;
-    @Autowired private AvicolaEventoSanitarioRepository avicolaEventoSanitarioRepository;
-    @Autowired private AvicolaMuerteRepository avicolaMuerteRepository;
-    @Autowired private AvicolaVentaRepository avicolaVentaRepository;
-    @Autowired private AvicolaPonedorasGalponRepository avicolaPonedorasGalponRepository;
-    @Autowired private AvicolaPonedorasPosturaRepository avicolaPonedorasPosturaRepository;
-    @Autowired private AvicolaPonedorasConsumoRepository avicolaPonedorasConsumoRepository;
-    @Autowired private AvicolaPonedorasMuerteRepository avicolaPonedorasMuerteRepository;
-    @Autowired private AvicolaPonedorasEventoSanitarioRepository avicolaPonedorasEventoSanitarioRepository;
-    @Autowired private AvicolaPonedorasVentaHuevosRepository avicolaPonedorasVentaHuevosRepository;
-    @Autowired private com.agrocloud.feedlot.repository.FeedlotLoteRepository feedlotLoteRepository;
-    @Autowired private com.agrocloud.feedlot.repository.FeedlotPesadaRepository feedlotPesadaRepository;
-    @Autowired private com.agrocloud.feedlot.repository.FeedlotConsumoRepository feedlotConsumoRepository;
-    @Autowired private com.agrocloud.feedlot.repository.FeedlotMuerteRepository feedlotMuerteRepository;
-    @Autowired private com.agrocloud.feedlot.repository.FeedlotEventoSanitarioRepository feedlotEventoSanitarioRepository;
-    @Autowired private com.agrocloud.feedlot.repository.FeedlotVentaRepository feedlotVentaRepository;
-    @Autowired private com.agrocloud.feedlot.service.ServicioFeedlotCloseout servicioFeedlotCloseout;
+    @Autowired private ConsultaCultivosTrazabilidad consultaCultivos;
+    @Autowired private ConsultaPorcinosTrazabilidad consultaPorcinos;
+    @Autowired private ConsultaHuevosTrazabilidad consultaHuevos;
+    @Autowired private ConsultaCrianzaTrazabilidad consultaCrianza;
+    @Autowired private ConsultaPonedorasTrazabilidad consultaPonedoras;
+    @Autowired private ConsultaFeedlotTrazabilidad consultaFeedlot;
 
     public HechosExpedienteTrazabilidad construir(String entidadTipo, Long entidadId, Empresa empresa) {
         String tipo = entidadTipo.trim().toUpperCase();
@@ -122,7 +100,7 @@ public class TrazabilidadExpedienteConstruccionService {
     }
 
     private HechosExpedienteTrazabilidad construirCosecha(Long idHistorial, Empresa empresa) {
-        HistorialCosecha hc = historialCosechaRepository.findByIdConLoteCampoEmpresa(idHistorial)
+        HistorialCosecha hc = consultaCultivos.cosechaPorIdConLoteCampoEmpresa(idHistorial)
                 .orElseThrow(() -> new IllegalArgumentException("Cosecha no encontrada: " + idHistorial));
         verificarEmpresa(hc.getLote().getCampo().getEmpresa().getId(), empresa);
         HechosTrazabilidadDocumento hechosDoc = trazabilidadQueryService.construirHechos(
@@ -169,9 +147,9 @@ public class TrazabilidadExpedienteConstruccionService {
     }
 
     private HechosExpedienteTrazabilidad construirRecria(Long recriaId, Empresa empresa) {
-        Recria recria = recriaRepository.findByIdAndEmpresa(recriaId, empresa)
+        Recria recria = consultaPorcinos.recriaPorIdYEmpresa(recriaId, empresa)
                 .orElseThrow(() -> new IllegalArgumentException("Recría no encontrada: " + recriaId));
-        String nombreLote = plotRepository.findById(recria.getLoteId())
+        String nombreLote = consultaCultivos.lotePorId(recria.getLoteId())
                 .map(Plot::getNombre)
                 .orElse("Parcela ID " + recria.getLoteId());
         HechosExpedienteTrazabilidad exp = construirDesdeCultivo("RECRIA", recriaId, empresa, "Porcinos");
@@ -189,7 +167,7 @@ public class TrazabilidadExpedienteConstruccionService {
     }
 
     private HechosExpedienteTrazabilidad construirVentaPorcino(Long ventaId, Empresa empresa) {
-        VentaPorcino venta = ventaPorcinoRepository.findById(ventaId)
+        VentaPorcino venta = consultaPorcinos.ventaPorId(ventaId)
                 .filter(v -> v.getActivo() && v.getEmpresa() != null && empresa.getId().equals(v.getEmpresa().getId()))
                 .orElseThrow(() -> new IllegalArgumentException("Venta no encontrada: " + ventaId));
         HechosExpedienteTrazabilidad exp = baseExpediente(
@@ -219,7 +197,7 @@ public class TrazabilidadExpedienteConstruccionService {
     }
 
     private HechosExpedienteTrazabilidad construirAvicolaHuevos(Long loteId, Empresa empresa) {
-        AvicolaHuevoLote lote = avicolaHuevoLoteRepository.buscarPorIdYEmpresaId(loteId, empresa.getId())
+        AvicolaHuevoLote lote = consultaHuevos.lotePorIdYEmpresa(loteId, empresa.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Lote huevos no encontrado: " + loteId));
         HechosExpedienteTrazabilidad exp = baseExpediente(
                 "Expediente lote postura (huevos)",
@@ -239,12 +217,12 @@ public class TrazabilidadExpedienteConstruccionService {
         agregarFila(ident, "Estado", valor(lote.getEstado()));
         exp.getSecciones().add(ident);
         agregarEvento(exp, lote.getFechaInicio(), "Alta", "Inicio lote " + lote.getNombre());
-        for (AvicolaHuevoProduccionDiaria p : avicolaHuevoProduccionDiariaRepository.listarPorLoteIdYEmpresaId(loteId, empresa.getId())) {
+        for (AvicolaHuevoProduccionDiaria p : consultaHuevos.produccionPorLote(loteId, empresa.getId())) {
             agregarEvento(exp, p.getFecha(), "Producción",
                     "Postura: " + p.getTotalHuevosDia() + " huevos (tam1-4 + rotos)");
         }
         HechosExpedienteTrazabilidad.Seccion consumos = nuevaSeccion("Consumos de alimento");
-        for (AvicolaHuevoConsumo c : avicolaHuevoConsumoRepository.listarPorLoteIdYEmpresaId(loteId, empresa.getId())) {
+        for (AvicolaHuevoConsumo c : consultaHuevos.consumosPorLote(loteId, empresa.getId())) {
             agregarFila(consumos, valor(c.getFecha()), "Insumo " + c.getInsumoId() + " cant. " + valor(c.getCantidad()));
             agregarEvento(exp, c.getFecha(), "Consumo", "Insumo " + c.getInsumoId() + " - " + c.getCantidad());
         }
@@ -252,7 +230,7 @@ public class TrazabilidadExpedienteConstruccionService {
             exp.getSecciones().add(consumos);
         }
         HechosExpedienteTrazabilidad.Seccion sanidad = nuevaSeccion("Sanidad");
-        for (AvicolaHuevoEventoSanitario e : avicolaHuevoEventoSanitarioRepository.listarPorLoteIdYEmpresaId(loteId, empresa.getId())) {
+        for (AvicolaHuevoEventoSanitario e : consultaHuevos.sanidadPorLote(loteId, empresa.getId())) {
             agregarFila(sanidad, valor(e.getFecha()), valor(e.getDescripcion()));
             agregarEvento(exp, e.getFecha(), "Sanidad", valor(e.getDescripcion()));
         }
@@ -264,16 +242,16 @@ public class TrazabilidadExpedienteConstruccionService {
     }
 
     private HechosExpedienteTrazabilidad construirAvicolaLoteCrianza(Long loteId, Empresa empresa) {
-        AvicolaLote lote = avicolaLoteRepository.buscarPorIdYEmpresaId(loteId, empresa.getId())
+        AvicolaLote lote = consultaCrianza.lotePorIdYEmpresa(loteId, empresa.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Lote avícola no encontrado: " + loteId));
         return construirAvicolaLoteGenerico(
                 lote, empresa, "AVICOLA_CRIANZA", "Avícola crianza",
                 "Expediente lote avícola (crianza)",
-                avicolaPesadaRepository.listarPorLoteIdYEmpresaId(loteId, empresa.getId()),
-                avicolaConsumoRepository.listarPorLoteIdYEmpresaId(loteId, empresa.getId()),
-                avicolaEventoSanitarioRepository.listarPorLoteIdYEmpresaId(loteId, empresa.getId()),
-                avicolaMuerteRepository.listarPorLoteIdYEmpresaId(loteId, empresa.getId()),
-                avicolaVentaRepository.listarPorLoteIdYEmpresaId(loteId, empresa.getId()));
+                consultaCrianza.pesadasPorLote(loteId, empresa.getId()),
+                consultaCrianza.consumosPorLote(loteId, empresa.getId()),
+                consultaCrianza.sanidadPorLote(loteId, empresa.getId()),
+                consultaCrianza.muertesPorLote(loteId, empresa.getId()),
+                consultaCrianza.ventasPorLote(loteId, empresa.getId()));
     }
 
     private HechosExpedienteTrazabilidad construirAvicolaLoteGenerico(
@@ -332,7 +310,7 @@ public class TrazabilidadExpedienteConstruccionService {
     }
 
     private HechosExpedienteTrazabilidad construirAvicolaPonedoras(Long galponId, Empresa empresa) {
-        AvicolaPonedorasGalpon g = avicolaPonedorasGalponRepository.buscarPorIdYEmpresaId(galponId, empresa.getId())
+        AvicolaPonedorasGalpon g = consultaPonedoras.galponPorIdYEmpresa(galponId, empresa.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Galpón no encontrado: " + galponId));
         HechosExpedienteTrazabilidad exp = baseExpediente(
                 "Expediente galpón ponedoras",
@@ -351,20 +329,20 @@ public class TrazabilidadExpedienteConstruccionService {
         agregarFila(ident, "Estado", valor(g.getEstado()));
         exp.getSecciones().add(ident);
         agregarEvento(exp, g.getFechaIngreso(), "Alta", "Ingreso galpón " + g.getNombre());
-        for (AvicolaPonedorasPostura p : avicolaPonedorasPosturaRepository.buscarPorGalponIdYEmpresaId(galponId, empresa.getId())) {
+        for (AvicolaPonedorasPostura p : consultaPonedoras.posturasPorGalpon(galponId, empresa.getId())) {
             agregarEvento(exp, p.getFecha(), "Postura",
                     p.getCantidad() + " huevos (" + valor(p.getCategoriaHuevo()) + ")");
         }
-        for (AvicolaPonedorasConsumo c : avicolaPonedorasConsumoRepository.buscarPorGalponIdYEmpresaId(galponId, empresa.getId())) {
+        for (AvicolaPonedorasConsumo c : consultaPonedoras.consumosPorGalpon(galponId, empresa.getId())) {
             agregarEvento(exp, c.getFecha(), "Consumo", "Insumo " + c.getInsumoId() + " - " + c.getCantidad());
         }
-        for (AvicolaPonedorasMuerte m : avicolaPonedorasMuerteRepository.buscarPorGalponIdYEmpresaId(galponId, empresa.getId())) {
+        for (AvicolaPonedorasMuerte m : consultaPonedoras.muertesPorGalpon(galponId, empresa.getId())) {
             agregarEvento(exp, m.getFecha(), "Mortalidad", m.getCantidad() + " aves");
         }
-        for (AvicolaPonedorasEventoSanitario e : avicolaPonedorasEventoSanitarioRepository.buscarPorGalponIdYEmpresaId(galponId, empresa.getId())) {
+        for (AvicolaPonedorasEventoSanitario e : consultaPonedoras.sanidadPorGalpon(galponId, empresa.getId())) {
             agregarEvento(exp, e.getFecha(), "Sanidad", valor(e.getDescripcion()));
         }
-        for (AvicolaPonedorasVentaHuevos v : avicolaPonedorasVentaHuevosRepository.buscarPorGalponIdYEmpresaId(galponId, empresa.getId())) {
+        for (AvicolaPonedorasVentaHuevos v : consultaPonedoras.ventasPorGalpon(galponId, empresa.getId())) {
             agregarEvento(exp, v.getFecha(), "Venta huevos",
                     v.getCantidad() + " huevos, total " + valor(v.getTotal()));
         }
@@ -373,7 +351,7 @@ public class TrazabilidadExpedienteConstruccionService {
     }
 
     private HechosExpedienteTrazabilidad construirFeedlotLote(Long loteId, Empresa empresa) {
-        com.agrocloud.feedlot.model.entity.FeedlotLote lote = feedlotLoteRepository.buscarPorIdYEmpresaId(loteId, empresa.getId())
+        FeedlotLote lote = consultaFeedlot.lotePorIdYEmpresa(loteId, empresa.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Lote feedlot no encontrado: " + loteId));
         verificarEmpresa(lote.getEmpresaId(), empresa);
         LocalDate hasta = lote.getFechaCierre() != null ? lote.getFechaCierre() : LocalDate.now();
@@ -400,31 +378,25 @@ public class TrazabilidadExpedienteConstruccionService {
         agregarEvento(exp, lote.getFechaIngreso(), "Ingreso",
                 "Alta lote " + lote.getNombre() + " — " + lote.getCabezasInicial() + " cabezas");
 
-        for (com.agrocloud.feedlot.model.entity.FeedlotPesada p
-                : feedlotPesadaRepository.listarPorLoteIdYEmpresaId(loteId, empresa.getId())) {
+        for (FeedlotPesada p : consultaFeedlot.pesadasPorLote(loteId, empresa.getId())) {
             agregarEvento(exp, p.getFecha(), "Pesada", "Peso promedio " + valor(p.getPesoPromedioKg()) + " kg");
         }
-        for (com.agrocloud.feedlot.model.entity.FeedlotConsumo c
-                : feedlotConsumoRepository.listarPorLoteIdYEmpresaId(loteId, empresa.getId())) {
+        for (FeedlotConsumo c : consultaFeedlot.consumosPorLote(loteId, empresa.getId())) {
             agregarEvento(exp, c.getFecha(), "Consumo", "Alimento " + valor(c.getCantidadKg()) + " kg");
         }
-        for (com.agrocloud.feedlot.model.entity.FeedlotMuerte m
-                : feedlotMuerteRepository.listarPorLoteIdYEmpresaId(loteId, empresa.getId())) {
+        for (FeedlotMuerte m : consultaFeedlot.muertesPorLote(loteId, empresa.getId())) {
             agregarEvento(exp, m.getFecha(), "Mortalidad", m.getCabezas() + " cabezas");
         }
-        for (com.agrocloud.feedlot.model.entity.FeedlotEventoSanitario s
-                : feedlotEventoSanitarioRepository.listarPorLoteIdYEmpresaId(loteId, empresa.getId())) {
+        for (FeedlotEventoSanitario s : consultaFeedlot.sanidadPorLote(loteId, empresa.getId())) {
             agregarEvento(exp, s.getFecha(), "Sanidad",
                     valor(s.getTipo()) + (s.getDescripcion() != null ? " — " + s.getDescripcion() : ""));
         }
-        for (com.agrocloud.feedlot.model.entity.FeedlotVenta v
-                : feedlotVentaRepository.listarPorLoteIdYEmpresaId(loteId, empresa.getId())) {
+        for (FeedlotVenta v : consultaFeedlot.ventasPorLote(loteId, empresa.getId())) {
             agregarEvento(exp, v.getFecha(), "Venta/Faena",
                     valor(v.getTipo()) + " — " + v.getCabezas() + " cabezas");
         }
 
-        com.agrocloud.feedlot.model.dto.FeedlotCloseoutRespuesta closeout =
-                servicioFeedlotCloseout.construirCloseout(lote, empresa.getId());
+        FeedlotCloseoutRespuesta closeout = consultaFeedlot.closeout(lote, empresa.getId());
         HechosExpedienteTrazabilidad.Seccion kpis = nuevaSeccion("Indicadores de cierre");
         agregarFila(kpis, "GMD (kg/día)", valor(closeout.getGmd()));
         agregarFila(kpis, "Conversión alimenticia", valor(closeout.getConversionAlimenticia()));
@@ -447,7 +419,7 @@ public class TrazabilidadExpedienteConstruccionService {
         if (laborIds.isEmpty()) {
             return;
         }
-        List<AplicacionAgroquimica> apps = aplicacionAgroquimicaRepository.findActivasByLaborIdIn(laborIds);
+        List<AplicacionAgroquimica> apps = consultaCultivos.aplicacionesActivasPorLabores(laborIds);
         if (apps.isEmpty()) {
             return;
         }
@@ -510,7 +482,7 @@ public class TrazabilidadExpedienteConstruccionService {
 
     private void incorporarDatosRecria(HechosExpedienteTrazabilidad exp, Recria recria, Empresa empresa) {
         HechosExpedienteTrazabilidad.Seccion pesadas = nuevaSeccion("Pesadas");
-        for (RegistroPeso rp : registroPesoRepository.findByRecriaOrderByFechaPesajeDesc(recria)) {
+        for (RegistroPeso rp : consultaPorcinos.pesadasPorRecria(recria)) {
             agregarFila(pesadas, valor(rp.getFechaPesaje()),
                     rp.getPesoPromedio() + " kg (" + rp.getCantidadAnimales() + " animales)");
             agregarEvento(exp, rp.getFechaPesaje(), "Pesada",
@@ -520,7 +492,7 @@ public class TrazabilidadExpedienteConstruccionService {
             exp.getSecciones().add(pesadas);
         }
         HechosExpedienteTrazabilidad.Seccion muertes = nuevaSeccion("Mortalidad");
-        for (MuerteRecria m : muerteRecriaRepository.findByRecriaAndActivoTrue(recria)) {
+        for (MuerteRecria m : consultaPorcinos.muertesActivasPorRecria(recria)) {
             agregarFila(muertes, valor(m.getFecha()), m.getCantidad() + " - " + valor(m.getCausa()));
             agregarEvento(exp, m.getFecha(), "Mortalidad", m.getCantidad() + " animales");
         }
@@ -528,7 +500,7 @@ public class TrazabilidadExpedienteConstruccionService {
             exp.getSecciones().add(muertes);
         }
         HechosExpedienteTrazabilidad.Seccion consumos = nuevaSeccion("Consumo de alimento");
-        for (ConsumoDiarioAutomatico c : consumoDiarioAutomaticoRepository.findByRecria(recria)) {
+        for (ConsumoDiarioAutomatico c : consultaPorcinos.consumosPorRecria(recria)) {
             String det = "Etapa " + valor(c.getEtapaAlimentacion())
                     + ", cant. " + valor(c.getCantidadRecetaEfectiva()) + " kg";
             agregarFila(consumos, valor(c.getDiaAlimentacion() != null ? c.getDiaAlimentacion().getFecha() : null), det);

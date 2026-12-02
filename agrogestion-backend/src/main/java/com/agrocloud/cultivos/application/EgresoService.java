@@ -5,9 +5,9 @@ import com.agrocloud.cultivos.domain.Maquinaria;
 import com.agrocloud.cultivos.domain.Plot;
 import com.agrocloud.core.inventory.domain.Insumo;
 import com.agrocloud.cultivos.infrastructure.PlotRepository;
-import com.agrocloud.core.infrastructure.UserRepository;
-import com.agrocloud.core.infrastructure.EgresoRepository;
-import com.agrocloud.core.inventory.infrastructure.InsumoRepository;
+import com.agrocloud.core.application.port.ConsultaInsumo;
+import com.agrocloud.core.application.port.ConsultaUsuario;
+import com.agrocloud.core.application.port.LibroEgresoCultivo;
 import com.agrocloud.cultivos.infrastructure.MaquinariaRepository;
 import com.agrocloud.dto.CrearEgresoRequest;
 import com.agrocloud.core.application.CampanaContextService;
@@ -29,12 +29,10 @@ import java.util.List;
 public class EgresoService {
 
     @Autowired
-    @Qualifier("egresoRepositoryCore")
-    private EgresoRepository egresoRepository;
+    private LibroEgresoCultivo libroEgresoCultivo;
 
     @Autowired
-    @Qualifier("insumoRepositoryInventario")
-    private InsumoRepository insumoRepository;
+    private ConsultaInsumo consultaInsumo;
 
     @Autowired
     @Qualifier("maquinariaRepositoryCultivos")
@@ -48,8 +46,7 @@ public class EgresoService {
     private PlotRepository plotRepository;
 
     @Autowired
-    @Qualifier("userRepositoryCore")
-    private UserRepository userRepository;
+    private ConsultaUsuario consultaUsuario;
 
     @Autowired
     private ServicioSeguridadContexto servicioSeguridadContexto;
@@ -64,7 +61,7 @@ public class EgresoService {
     @Transactional
     public Egreso crearEgreso(CrearEgresoRequest request) {
         // Validar usuario
-        User user = userRepository.findById(request.getUserId())
+        User user = consultaUsuario.porId(request.getUserId())
             .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
 
         // Crear el egreso base
@@ -104,7 +101,7 @@ public class EgresoService {
      */
     private Egreso crearEgresoInsumo(Egreso egreso, CrearEgresoRequest request) {
         // Buscar el insumo
-        Insumo insumo = insumoRepository.findById(request.getInsumoId())
+        Insumo insumo = consultaInsumo.porId(request.getInsumoId())
             .orElseThrow(() -> new RuntimeException("Insumo no encontrado"));
 
         // Establecer referencia al insumo
@@ -128,7 +125,7 @@ public class EgresoService {
             egreso.setLote(lote);
         }
 
-        return egresoRepository.save(egreso);
+        return libroEgresoCultivo.guardar(egreso);
     }
 
     /**
@@ -160,7 +157,7 @@ public class EgresoService {
             egreso.setLote(lote);
         }
 
-        return egresoRepository.save(egreso);
+        return libroEgresoCultivo.guardar(egreso);
     }
 
     // MÉTODO ELIMINADO - Funcionalidad deprecada
@@ -180,14 +177,14 @@ public class EgresoService {
             egreso.setLote(lote);
         }
 
-        return egresoRepository.save(egreso);
+        return libroEgresoCultivo.guardar(egreso);
     }
 
     /**
      * Obtiene todos los egresos de un usuario
      */
     public List<Egreso> obtenerEgresosPorUsuario(Long userId) {
-        return egresoRepository.findByUserIdAndFechaBetweenOrderByFechaDesc(
+        return libroEgresoCultivo.porUsuarioEntreFechas(
             userId, LocalDate.now().minusYears(1), LocalDate.now());
     }
 
@@ -195,7 +192,7 @@ public class EgresoService {
      * Obtiene egresos por lote
      */
     public List<Egreso> obtenerEgresosPorLote(Long loteId) {
-        return egresoRepository.findByLoteIdAndFechaBetweenOrderByFechaDesc(
+        return libroEgresoCultivo.porLoteEntreFechas(
             loteId, LocalDate.now().minusYears(1), LocalDate.now());
     }
 
@@ -203,20 +200,20 @@ public class EgresoService {
      * Obtiene egresos por tipo
      */
     public List<Egreso> obtenerEgresosPorTipo(Egreso.TipoEgreso tipo, Long userId) {
-        return egresoRepository.findByTipoAndUserIdOrderByFechaDesc(tipo, userId);
+        return libroEgresoCultivo.porTipoYUsuario(tipo, userId);
     }
 
     /**
      * Calcula el total de egresos en un rango de fechas
      */
     public BigDecimal calcularTotalEgresos(Long userId, LocalDate fechaInicio, LocalDate fechaFin) {
-        return egresoRepository.calcularTotalEgresosPorUsuarioYFecha(userId, fechaInicio, fechaFin);
+        return libroEgresoCultivo.totalPorUsuarioYFecha(userId, fechaInicio, fechaFin);
     }
 
     /**
      * Calcula el total de egresos por lote en un rango de fechas
      */
     public BigDecimal calcularTotalEgresosPorLote(Long loteId, LocalDate fechaInicio, LocalDate fechaFin) {
-        return egresoRepository.calcularTotalEgresosPorLoteYFecha(loteId, fechaInicio, fechaFin);
+        return libroEgresoCultivo.totalPorLoteYFecha(loteId, fechaInicio, fechaFin);
     }
 }

@@ -18,8 +18,8 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "cultivo_tareas_por_estado",
        uniqueConstraints = @UniqueConstraint(
-           name = "uk_estado_tarea",
-           columnNames = {"estado_id", "tipo_labor"}
+           name = "uk_estado_nombre_tarea",
+           columnNames = {"estado_id", "nombre_tarea"}
        ))
 @EntityListeners(AuditingEntityListener.class)
 public class TareaPorEstadoConfig {
@@ -61,6 +61,10 @@ public class TareaPorEstadoConfig {
     @Column(name = "es_obligatoria", nullable = false)
     private Boolean esObligatoria = false;
 
+    /** Si es verdadero, completar esta tarea en el ciclo puede abrir la transición del estado. */
+    @Column(name = "es_hito", nullable = false)
+    private Boolean esHito = false;
+
     @Column(name = "orden", nullable = false)
     private Integer orden = 0;
 
@@ -82,6 +86,7 @@ public class TareaPorEstadoConfig {
         this.tipoLabor = tipoLabor;
         this.nombreTarea = nombreTarea;
         this.esObligatoria = false;
+        this.esHito = false;
         this.orden = 0;
         this.activo = true;
     }
@@ -102,6 +107,8 @@ public class TareaPorEstadoConfig {
     public void setDescripcion(String descripcion) { this.descripcion = descripcion; }
     public Boolean getEsObligatoria() { return esObligatoria; }
     public void setEsObligatoria(Boolean esObligatoria) { this.esObligatoria = esObligatoria; }
+    public Boolean getEsHito() { return esHito; }
+    public void setEsHito(Boolean esHito) { this.esHito = esHito; }
     public Integer getOrden() { return orden; }
     public void setOrden(Integer orden) { this.orden = orden; }
     public Boolean getActivo() { return activo; }

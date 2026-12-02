@@ -10,7 +10,7 @@ import com.agrocloud.core.inventory.domain.Insumo;
 import com.agrocloud.cultivos.domain.Labor;
 import com.agrocloud.cultivos.domain.Plot;
 import com.agrocloud.cultivos.infrastructure.AplicacionAgroquimicaRepository;
-import com.agrocloud.core.inventory.infrastructure.InsumoRepository;
+import com.agrocloud.core.application.port.ConsultaInsumo;
 import com.agrocloud.cultivos.infrastructure.LaborRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -34,8 +34,7 @@ public class AplicacionAgroquimicaService {
     private LaborRepository laborRepository;
 
     @Autowired
-    @Qualifier("insumoRepositoryInventario")
-        private InsumoRepository insumoRepository;
+    private ConsultaInsumo consultaInsumo;
 
     @Autowired
     @Qualifier("dosisAplicacionServiceCultivos")
@@ -83,7 +82,7 @@ public class AplicacionAgroquimicaService {
      * Obtener aplicaciones por insumo
      */
     public List<AplicacionAgroquimicaDTO> getAplicacionesByInsumo(Long insumoId) {
-        Insumo insumo = insumoRepository.findById(insumoId)
+        Insumo insumo = consultaInsumo.porId(insumoId)
                 .orElseThrow(() -> new RuntimeException("Insumo no encontrado con ID: " + insumoId));
         
         List<AplicacionAgroquimica> aplicaciones = aplicacionRepository.findByInsumoAndActivoTrue(insumo);
@@ -114,7 +113,7 @@ public class AplicacionAgroquimicaService {
         System.out.println("[APLICACION_AGROQUIMICA_SERVICE] Labor encontrada: " + labor.getId());
         
         // 2. Obtener el insumo
-        Insumo insumo = insumoRepository.findById(request.getInsumoId())
+        Insumo insumo = consultaInsumo.porId(request.getInsumoId())
                 .orElseThrow(() -> new RuntimeException("Insumo no encontrado con ID: " + request.getInsumoId()));
         
         System.out.println("[APLICACION_AGROQUIMICA_SERVICE] Insumo encontrado: " + insumo.getNombre());
@@ -223,7 +222,7 @@ public class AplicacionAgroquimicaService {
      * Obtener estadísticas de aplicaciones por insumo
      */
     public java.util.Map<String, Object> getEstadisticasByInsumo(Long insumoId) {
-        Insumo insumo = insumoRepository.findById(insumoId)
+        Insumo insumo = consultaInsumo.porId(insumoId)
                 .orElseThrow(() -> new RuntimeException("Insumo no encontrado con ID: " + insumoId));
         
         List<AplicacionAgroquimica> aplicaciones = aplicacionRepository.findByInsumoAndActivoTrue(insumo);

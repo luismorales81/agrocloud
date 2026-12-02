@@ -3,9 +3,10 @@ package com.agrocloud.cultivos.application;
 import com.agrocloud.core.domain.Empresa;
 import com.agrocloud.cultivos.domain.Field;
 import com.agrocloud.core.domain.User;
-import com.agrocloud.model.enums.RolEmpresa;
 import com.agrocloud.cultivos.infrastructure.FieldRepository;
 import com.agrocloud.core.application.UserService;
+import com.agrocloud.core.security.ServicioSeguridadContexto;
+import com.agrocloud.core.security.ServicioSeguridadContexto;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +25,9 @@ public class FieldService {
 
     @Autowired
     private UserService userService;
+
+    @Autowired
+    private ServicioSeguridadContexto servicioSeguridadContexto;
 
     public List<Field> getAllFields() {
         return fieldRepository.findAll().stream()
@@ -45,14 +49,11 @@ public class FieldService {
                         .toList();
                 campos.forEach(field -> { if (field.getEmpresa() != null) field.getEmpresa().getId(); });
                 return campos;
-            } else if (user.esAdministradorEmpresa(user.getEmpresa() != null ? user.getEmpresa().getId() : null) ||
-                       user.tieneRolEnEmpresa(RolEmpresa.JEFE_CAMPO) ||
-                       user.tieneRolEnEmpresa(RolEmpresa.OPERARIO) ||
-                       user.tieneRolEnEmpresa(RolEmpresa.CONSULTOR_EXTERNO)) {
-                Empresa empresa = user.getEmpresa();
-                if (empresa == null) return new ArrayList<>();
+            } else if (user.veDatosDeTodaLaEmpresa(idEmpresaParaListar(user))) {
+                Long empresaId = idEmpresaParaListar(user);
+                if (empresaId == null) return new ArrayList<>();
                 List<User> usuariosEmpresa = userService.findAll().stream()
-                        .filter(u -> u.perteneceAEmpresa(empresa.getId()))
+                        .filter(u -> u.perteneceAEmpresa(empresaId))
                         .collect(Collectors.toList());
                 List<Field> todosLosCampos = new ArrayList<>();
                 for (User userEmpresa : usuariosEmpresa) {
@@ -74,6 +75,8 @@ public class FieldService {
                 userFields.forEach(field -> { if (field.getEmpresa() != null) field.getEmpresa().getId(); });
                 return userFields;
             }
+        } catch (IllegalStateException e) {
+            throw e;
         } catch (Exception e) {
             return new ArrayList<>();
         }
@@ -91,7 +94,7 @@ public class FieldService {
 
     public Field createField(Field field, User user) {
         field.setUser(user);
-        Empresa empresa = user.getEmpresa();
+        Empresa empresa = empresaDeAlta(user);
         if (empresa == null) throw new RuntimeException("El usuario debe tener una empresa asignada para crear campos");
         field.setEmpresa(empresa);
         if (field.getEstado() == null || field.getEstado().trim().isEmpty()) field.setEstado("ACTIVO");
@@ -148,6 +151,22 @@ public class FieldService {
         long activos = fields.stream().filter(Field::getActivo).count();
         long activosEstado = fields.stream().filter(f -> "ACTIVO".equals(f.getEstado())).count();
         return new FieldStats(total, activos, activosEstado);
+    }
+
+    private Long idEmpresaParaListar(User user) {
+        java.util.Optional<Long> cabecera = servicioSeguridadContexto.idEmpresaDeCabecera();
+        if (cabecera.isPresent()) {
+            return cabecera.get();
+        }
+        return user.getEmpresa() != null ? user.getEmpresa().getId() : null;
+    }
+
+    private Empresa empresaDeAlta(User user) {
+        try {
+            return servicioSeguridadContexto.obtenerEmpresaActual();
+        } catch (RuntimeException ex) {
+            return user.getEmpresa();
+        }
     }
 
     public static class FieldStats {

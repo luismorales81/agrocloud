@@ -923,6 +923,74 @@ public class User implements UserDetails {
         return false;
     }
 
+    /**
+     * Mismo criterio que {@link #tieneRolEnEmpresa(RolEmpresa)}, limitado a una empresa.
+     * Si el id es nulo, no concede el rol.
+     */
+    public boolean tieneRolEnEmpresa(RolEmpresa rolBuscado, Long empresaId) {
+        if (rolBuscado == null || empresaId == null) {
+            return false;
+        }
+        String nombreRolBuscado = rolBuscado.name();
+        if (usuarioEmpresas != null) {
+            try {
+                boolean encontrado = usuarioEmpresas.stream()
+                        .filter(ue -> ue.getEstado() == com.agrocloud.model.enums.EstadoUsuarioEmpresa.ACTIVO)
+                        .filter(ue -> ue.getEmpresa() != null && empresaId.equals(ue.getEmpresa().getId()))
+                        .anyMatch(ue -> {
+                            RolEmpresa rolActual = ue.getRol();
+                            if (rolActual == null) {
+                                return false;
+                            }
+                            RolEmpresa rolActualizado = rolActual.getRolActualizado();
+                            return rolActualizado == rolBuscado || rolActualizado.name().equals(nombreRolBuscado);
+                        });
+                if (encontrado) {
+                    return true;
+                }
+            } catch (org.hibernate.LazyInitializationException e) {
+                // Usuario detached: no se puede evaluar usuarioEmpresas fuera de sesión
+            }
+        }
+        if (userCompanyRoles != null) {
+            try {
+                return userCompanyRoles.stream()
+                        .filter(ucr -> ucr.getEmpresa() != null && empresaId.equals(ucr.getEmpresa().getId()))
+                        .anyMatch(ucr -> {
+                            Role role = ucr.getRol();
+                            if (role == null || role.getNombre() == null) {
+                                return false;
+                            }
+                            String nombreRolActual = role.getNombre();
+                            if ("PRODUCTOR".equals(nombreRolActual) ||
+                                    "ASESOR".equals(nombreRolActual) ||
+                                    "TECNICO".equals(nombreRolActual)) {
+                                return "JEFE_CAMPO".equals(nombreRolBuscado);
+                            } else if ("CONTADOR".equals(nombreRolActual)) {
+                                return "JEFE_FINANCIERO".equals(nombreRolBuscado);
+                            } else if ("LECTURA".equals(nombreRolActual)) {
+                                return "CONSULTOR_EXTERNO".equals(nombreRolBuscado);
+                            }
+                            return nombreRolActual.equals(nombreRolBuscado);
+                        });
+            } catch (org.hibernate.LazyInitializationException e) {
+                // Usuario detached: no se puede evaluar userCompanyRoles fuera de sesión
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Ve los datos de toda una empresa solo si en esa empresa es administrador,
+     * jefe de campo, operario o consultor.
+     */
+    public boolean veDatosDeTodaLaEmpresa(Long empresaId) {
+        return esAdministradorEmpresa(empresaId)
+                || tieneRolEnEmpresa(RolEmpresa.JEFE_CAMPO, empresaId)
+                || tieneRolEnEmpresa(RolEmpresa.OPERARIO, empresaId)
+                || tieneRolEnEmpresa(RolEmpresa.CONSULTOR_EXTERNO, empresaId);
+    }
+
     public void setEmpresa(Empresa empresa) {
         // Este método no se implementa completamente ya que las empresas se manejan a través de UserCompanyRole
         // Se mantiene para compatibilidad con el código existente

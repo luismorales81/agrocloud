@@ -3,9 +3,9 @@ import com.agrocloud.core.domain.User;
 import com.agrocloud.core.domain.Empresa;
 
 import com.agrocloud.core.application.EmpresaContextService;
+import com.agrocloud.core.application.port.ConsultaComponentesReceta;
 import com.agrocloud.core.application.port.LoteParaPorcinosQuery;
-import com.agrocloud.cultivos.domain.Cultivo;
-import com.agrocloud.cultivos.infrastructure.CultivoRepository;
+import com.agrocloud.core.application.port.PrecioGranoPropio;
 
 import com.agrocloud.porcinos.domain.ConsumoDiarioAutomatico;
 import com.agrocloud.porcinos.domain.ConsumoDiarioDetalle;
@@ -38,14 +38,9 @@ import com.agrocloud.porcinos.infrastructure.ConsumoAlimentoRepository;
 import com.agrocloud.porcinos.infrastructure.ConsumoDiarioAutomaticoRepository;
 import com.agrocloud.porcinos.infrastructure.ConsumoDiarioDetalleRepository;
 import com.agrocloud.porcinos.infrastructure.DiaAlimentacionRepository;
+import com.agrocloud.core.inventory.domain.ComponenteInsumoCompuesto;
 import com.agrocloud.core.inventory.domain.InsumoCompuesto;
-import com.agrocloud.core.inventory.domain.InventarioGrano;
-import com.agrocloud.core.inventory.infrastructure.ComponenteInsumoCompuestoRepository;
-import com.agrocloud.core.inventory.infrastructure.InsumoCompuestoRepository;
-import com.agrocloud.core.inventory.infrastructure.InsumoRepository;
-import com.agrocloud.core.inventory.infrastructure.InventarioGranoRepository;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -107,16 +102,10 @@ public class DashboardPorcinosService {
     private DiaAlimentacionRepository diaAlimentacionRepository;
 
     @Autowired
-    @Qualifier("insumoRepositoryInventario")
-        private InsumoRepository insumoRepository;
+    private PrecioGranoPropio precioGranoPropio;
 
     @Autowired
-    @Qualifier("insumoCompuestoRepositoryInventario")
-        private InsumoCompuestoRepository insumoCompuestoRepository;
-
-    @Autowired
-    @Qualifier("inventarioGranoRepositoryInventario")
-        private InventarioGranoRepository inventarioGranoRepository;
+    private ConsultaComponentesReceta consultaComponentesReceta;
 
     @Autowired
     private VentaPorcinoRepository ventaPorcinoRepository;
@@ -126,10 +115,6 @@ public class DashboardPorcinosService {
 
     @Autowired
     private DatosEconomicosPorcinoRepository datosEconomicosRepository;
-
-    @Autowired
-    @SuppressWarnings("unused") // Reservado para futuras implementaciones
-    private CultivoRepository cultivoRepository;
 
     @Autowired
     private EmpresaContextService empresaContextService;
@@ -416,7 +401,7 @@ public class DashboardPorcinosService {
         kpis.putAll(costosAlimento);
 
         // IMPACTO DEL RENDIMIENTO DEL CULTIVO EN COSTO POR KILO PORCINO
-        Map<String, BigDecimal> impactoCultivo = calcularImpactoCultivoEnCostoPorcino(empresa, datosEconomicos);
+        Map<String, BigDecimal> impactoCultivo = calcularImpactoCultivoEnCostoPorcino(empresa);
         kpis.put("impactoCultivoEnCostoPorcino", impactoCultivo);
 
         return kpis;
@@ -721,13 +706,14 @@ public class DashboardPorcinosService {
             for (ConsumoDiarioDetalle detalle : detalles) {
                 BigDecimal cantidad = detalle.getCantidadRequerida();
                 
-                if (detalle.getTipoComponente() == ConsumoDiarioDetalle.TipoComponente.GRANO_PROPIO && 
+                if (detalle.getTipoComponente() == ConsumoDiarioDetalle.TipoComponente.GRANO_PROPIO &&
                     detalle.getCultivoId() != null) {
-                    // Grano propio
+                    Optional<BigDecimal> precioKg = precioGranoPropio.porKilo(detalle.getCultivoId(), empresa.getId());
+                    if (precioKg.isEmpty()) {
+                        continue;
+                    }
                     cantidadAlimentoPropio = cantidadAlimentoPropio.add(cantidad);
-                    Cultivo cultivo = cultivoRepository.findById(detalle.getCultivoId()).orElse(null);
-                    BigDecimal precioKg = calcularPrecioCultivo(cultivo, datosEconomicos, empresa);
-                    costoAlimentoPropio = costoAlimentoPropio.add(cantidad.multiply(precioKg));
+                    costoAlimentoPropio = costoAlimentoPropio.add(cantidad.multiply(precioKg.get()));
                     
                 } else if (detalle.getTipoComponente() == ConsumoDiarioDetalle.TipoComponente.INSUMO && 
                           detalle.getInsumo() != null) {
@@ -762,70 +748,9 @@ public class DashboardPorcinosService {
     }
 
     /**
-     * Calcular precio del cultivo según método de imputación configurado
-     */
-    private BigDecimal calcularPrecioCultivo(Cultivo cultivo, DatosEconomicosPorcino datosEconomicos, Empresa empresa) {
-        if (cultivo == null) {
-            return BigDecimal.ZERO;
-        }
-
-        if (datosEconomicos == null || datosEconomicos.getMetodoImputacionCostoCultivo() == null) {
-            return BigDecimal.valueOf(0.3); // Valor por defecto
-        }
-
-        switch (datosEconomicos.getMetodoImputacionCostoCultivo()) {
-            case PRECIO_MANUAL:
-                if (datosEconomicos.getPrecioManualCultivoKg() != null) {
-                    return datosEconomicos.getPrecioManualCultivoKg();
-                }
-                return BigDecimal.valueOf(0.3);
-            
-            case PRECIO_MERCADO:
-                // Por ahora retornamos un valor fijo, en producción se obtendría de una API o tabla de precios
-                return BigDecimal.valueOf(0.35);
-            
-            case PROMEDIO_PONDERADO:
-            default:
-                // Calcular promedio ponderado del costo de producción del cultivo usando InventarioGrano
-                List<InventarioGrano> inventarios = inventarioGranoRepository
-                    .findByCultivoIdOrderByFechaIngresoDesc(cultivo.getId());
-                
-                List<InventarioGrano> inventariosDisponibles = inventarios.stream()
-                    .filter(inv -> "DISPONIBLE".equals(inv.getEstado()))
-                    .filter(inv -> inv.getCantidadDisponible().compareTo(BigDecimal.ZERO) > 0)
-                    .collect(Collectors.toList());
-                
-                if (inventariosDisponibles.isEmpty()) {
-                    return BigDecimal.valueOf(0.3); // Valor por defecto si no hay inventario
-                }
-                
-                // Calcular costo promedio ponderado
-                BigDecimal costoTotal = BigDecimal.ZERO;
-                BigDecimal cantidadTotal = BigDecimal.ZERO;
-                
-                for (InventarioGrano inventario : inventariosDisponibles) {
-                    BigDecimal cantidad = inventario.getCantidadDisponible();
-                    BigDecimal costoUnitario = inventario.getCostoUnitario() != null ? 
-                        inventario.getCostoUnitario() : BigDecimal.ZERO;
-                    
-                    if (costoUnitario.compareTo(BigDecimal.ZERO) > 0) {
-                        costoTotal = costoTotal.add(cantidad.multiply(costoUnitario));
-                        cantidadTotal = cantidadTotal.add(cantidad);
-                    }
-                }
-                
-                if (cantidadTotal.compareTo(BigDecimal.ZERO) > 0) {
-                    return costoTotal.divide(cantidadTotal, 2, RoundingMode.HALF_UP);
-                }
-                
-                return BigDecimal.valueOf(0.3); // Valor por defecto
-        }
-    }
-
-    /**
      * Calcular impacto del rendimiento del cultivo en costo por kilo porcino usando el nuevo sistema
      */
-    private Map<String, BigDecimal> calcularImpactoCultivoEnCostoPorcino(Empresa empresa, DatosEconomicosPorcino datosEconomicos) {
+    private Map<String, BigDecimal> calcularImpactoCultivoEnCostoPorcino(Empresa empresa) {
         Map<String, BigDecimal> impacto = new HashMap<>();
 
         // Obtener consumos diarios automáticos (últimos 30 días como referencia)
@@ -837,7 +762,6 @@ public class DashboardPorcinosService {
 
         BigDecimal costoTotalGranoPropio = BigDecimal.ZERO;
         BigDecimal cantidadTotalGranoPropio = BigDecimal.ZERO;
-        Map<Long, Cultivo> cultivosUsados = new HashMap<>();
 
         // Obtener detalles con grano propio
         for (ConsumoDiarioAutomatico consumo : consumos) {
@@ -849,15 +773,12 @@ public class DashboardPorcinosService {
                     detalle.getCultivoId() != null) {
                     
                     BigDecimal cantidad = detalle.getCantidadRequerida();
-                    cantidadTotalGranoPropio = cantidadTotalGranoPropio.add(cantidad);
-                    
-                    Optional<Cultivo> cultivoOpt = cultivoRepository.findById(detalle.getCultivoId());
-                    if (cultivoOpt.isPresent()) {
-                        Cultivo cultivo = cultivoOpt.get();
-                        cultivosUsados.put(cultivo.getId(), cultivo);
-                        BigDecimal precioKg = calcularPrecioCultivo(cultivo, datosEconomicos, empresa);
-                    costoTotalGranoPropio = costoTotalGranoPropio.add(cantidad.multiply(precioKg));
+                    Optional<BigDecimal> precioKg = precioGranoPropio.porKilo(detalle.getCultivoId(), empresa.getId());
+                    if (precioKg.isEmpty()) {
+                        continue;
                     }
+                    cantidadTotalGranoPropio = cantidadTotalGranoPropio.add(cantidad);
+                    costoTotalGranoPropio = costoTotalGranoPropio.add(cantidad.multiply(precioKg.get()));
                 }
             }
         }
@@ -924,9 +845,17 @@ public class DashboardPorcinosService {
             // Obtener costo unitario de la receta
             BigDecimal costoUnitarioReceta = BigDecimal.ZERO;
             if (receta != null) {
-                costoUnitarioReceta = receta.getCostoUnitario() != null ? receta.getCostoUnitario() : BigDecimal.ZERO;
+                if (receta.getCostoUnitarioManual() != null
+                        && receta.getCostoUnitarioManual().compareTo(BigDecimal.ZERO) > 0) {
+                    costoUnitarioReceta = receta.getCostoUnitarioManual();
+                } else {
+                    costoUnitarioReceta = calcularCostoRecetaDesdeComponentes(receta);
+                    if (costoUnitarioReceta == null) {
+                        continue;
+                    }
+                }
             }
-            
+
             // Si no tiene costo, usar un valor estimado basado en datos económicos
             if (costoUnitarioReceta.compareTo(BigDecimal.ZERO) == 0 && datosEconomicos != null) {
                 // Estimar costo según etapa de alimentación
@@ -951,6 +880,56 @@ public class DashboardPorcinosService {
         }
         
         return costoTotal.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private BigDecimal calcularCostoRecetaDesdeComponentes(InsumoCompuesto receta) {
+        BigDecimal costoTotal100kg = BigDecimal.ZERO;
+        List<ComponenteInsumoCompuesto> componentes = consultaComponentesReceta.deReceta(receta);
+
+        for (ComponenteInsumoCompuesto componente : componentes) {
+            BigDecimal cantidadNecesaria = componente.calcularCantidadNecesaria(BigDecimal.valueOf(100));
+            BigDecimal precioUnitario = BigDecimal.ZERO;
+
+            if (componente.getTipoComponente() == ComponenteInsumoCompuesto.TipoComponente.INSUMO
+                    && componente.getInsumo() != null) {
+                precioUnitario = componente.getInsumo().getPrecioUnitario() != null
+                        ? componente.getInsumo().getPrecioUnitario() : BigDecimal.ZERO;
+            } else if (componente.getTipoComponente() == ComponenteInsumoCompuesto.TipoComponente.GRANO_PROPIO
+                    && componente.getCultivoId() != null) {
+                if (receta.getEmpresa() == null || receta.getEmpresa().getId() == null) {
+                    return null;
+                }
+                Optional<BigDecimal> precio = precioGranoPropio.porKilo(
+                        componente.getCultivoId(), receta.getEmpresa().getId());
+                if (precio.isEmpty()) {
+                    return null;
+                }
+                precioUnitario = precio.get();
+            } else if (componente.getTipoComponente() == ComponenteInsumoCompuesto.TipoComponente.INSUMO_COMPUESTO
+                    && componente.getInsumoCompuestoPadre() != null) {
+                InsumoCompuesto subReceta = componente.getInsumoCompuestoPadre();
+                if (subReceta.getCostoUnitarioManual() != null
+                        && subReceta.getCostoUnitarioManual().compareTo(BigDecimal.ZERO) > 0) {
+                    precioUnitario = subReceta.getCostoUnitarioManual();
+                } else {
+                    precioUnitario = calcularCostoRecetaDesdeComponentes(subReceta);
+                }
+            }
+
+            if (precioUnitario == null) {
+                return null;
+            }
+            if (precioUnitario.compareTo(BigDecimal.ZERO) > 0 && cantidadNecesaria.compareTo(BigDecimal.ZERO) > 0) {
+                costoTotal100kg = costoTotal100kg.add(cantidadNecesaria.multiply(precioUnitario));
+            }
+        }
+
+        if (receta.getRendimiento() != null && receta.getRendimiento().compareTo(BigDecimal.ZERO) > 0) {
+            return costoTotal100kg
+                    .divide(receta.getRendimiento(), 4, RoundingMode.HALF_UP)
+                    .divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP);
+        }
+        return costoTotal100kg.divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP);
     }
 }
 

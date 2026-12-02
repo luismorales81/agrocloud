@@ -1,6 +1,4 @@
 package com.agrocloud.controller;
-import com.agrocloud.core.domain.Empresa;
-import com.agrocloud.core.domain.User;
 import com.agrocloud.cultivos.domain.EstadoLoteConfig;
 import com.agrocloud.cultivos.domain.TareaPorEstadoConfig;
 import com.agrocloud.cultivos.domain.TipoCultivo;
@@ -10,7 +8,7 @@ import com.agrocloud.dto.ValidacionConfiguracionEstadosDTO;
 import com.agrocloud.dto.TipoCultivoResumenDTO;
 import com.agrocloud.cultivos.application.ConfiguracionEstadosService;
 import com.agrocloud.cultivos.application.ImportacionConfiguracionEstadosService;
-import com.agrocloud.core.application.UserService;
+import com.agrocloud.core.security.ServicioSeguridadContexto;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,7 +46,7 @@ public class ConfiguracionEstadosController {
     private ImportacionConfiguracionEstadosService importacionConfiguracionEstadosService;
 
     @Autowired
-    private UserService userService;
+    private ServicioSeguridadContexto servicioSeguridadContexto;
 
     // ============================================================================
     // IMPORTACIÃ“N / EXPORTACIÃ“N EXCEL
@@ -87,12 +85,7 @@ public class ConfiguracionEstadosController {
             @RequestParam(required = false) Long empresaId,
             @AuthenticationPrincipal UserDetails userDetails) {
         try {
-            Long empresaIdFinal = empresaId;
-            if (empresaIdFinal == null && userDetails != null) {
-                User user = userService.findByEmailWithAllRelations(userDetails.getUsername());
-                Optional<Long> empresaIdOpt = configuracionEstadosService.obtenerEmpresaIdDelUsuario(user);
-                empresaIdFinal = empresaIdOpt.orElse(null);
-            }
+            Long empresaIdFinal = servicioSeguridadContexto.resolverEmpresaPermitida(empresaId);
 
             ImportacionConfiguracionEstadosService.ResultadoImportacion resultado =
                 importacionConfiguracionEstadosService.importarDesdeExcel(
@@ -236,11 +229,7 @@ public class ConfiguracionEstadosController {
             @AuthenticationPrincipal UserDetails userDetails) {
         try {
             // Si no se proporciona empresaId, obtenerlo del usuario
-            if (empresaId == null && userDetails != null) {
-                User user = userService.findByEmailWithAllRelations(userDetails.getUsername());
-                Optional<Long> empresaIdOpt = configuracionEstadosService.obtenerEmpresaIdDelUsuario(user);
-                empresaId = empresaIdOpt.orElse(null);
-            }
+            empresaId = servicioSeguridadContexto.resolverEmpresaPermitida(empresaId);
 
             List<EstadoLoteConfig> estados = configuracionEstadosService.obtenerEstadosPorTipoCultivo(tipoCultivoId, empresaId);
             return ResponseEntity.ok(estados);
@@ -255,7 +244,8 @@ public class ConfiguracionEstadosController {
     @GetMapping("/estados/{id}")
     public ResponseEntity<EstadoLoteConfig> obtenerEstadoPorId(@PathVariable Long id) {
         try {
-            Optional<EstadoLoteConfig> estado = configuracionEstadosService.obtenerEstadoPorId(id);
+            Optional<EstadoLoteConfig> estado = configuracionEstadosService.obtenerEstadoVisibleParaEmpresa(
+                    id, servicioSeguridadContexto.obtenerEmpresaIdActual());
             return estado.map(ResponseEntity::ok)
                     .orElse(ResponseEntity.notFound().build());
         } catch (Exception e) {
@@ -274,11 +264,7 @@ public class ConfiguracionEstadosController {
             @AuthenticationPrincipal UserDetails userDetails) {
         try {
             // Si no se proporciona empresaId, obtenerlo del usuario
-            if (empresaId == null && userDetails != null) {
-                User user = userService.findByEmailWithAllRelations(userDetails.getUsername());
-                Optional<Long> empresaIdOpt = configuracionEstadosService.obtenerEmpresaIdDelUsuario(user);
-                empresaId = empresaIdOpt.orElse(null);
-            }
+            empresaId = servicioSeguridadContexto.resolverEmpresaPermitida(empresaId);
 
             EstadoLoteConfig creado = configuracionEstadosService.crearEstado(estado, tipoCultivoId, empresaId);
             return ResponseEntity.ok(creado);
@@ -348,11 +334,7 @@ public class ConfiguracionEstadosController {
             @AuthenticationPrincipal UserDetails userDetails) {
         try {
             // Si no se proporciona empresaId, obtenerlo del usuario
-            if (empresaId == null && userDetails != null) {
-                User user = userService.findByEmailWithAllRelations(userDetails.getUsername());
-                Optional<Long> empresaIdOpt = configuracionEstadosService.obtenerEmpresaIdDelUsuario(user);
-                empresaId = empresaIdOpt.orElseThrow(() -> new IllegalArgumentException("No se pudo determinar la empresa del usuario"));
-            }
+            empresaId = servicioSeguridadContexto.resolverEmpresaPermitida(empresaId);
 
             configuracionEstadosService.copiarPlantillaAEmpresa(tipoCultivoId, empresaId);
             return ResponseEntity.ok(Map.of("mensaje", "Plantilla copiada exitosamente"));
@@ -377,11 +359,7 @@ public class ConfiguracionEstadosController {
             @AuthenticationPrincipal UserDetails userDetails) {
         try {
             // Si no se proporciona empresaId, obtenerlo del usuario
-            if (empresaId == null && userDetails != null) {
-                User user = userService.findByEmailWithAllRelations(userDetails.getUsername());
-                Optional<Long> empresaIdOpt = configuracionEstadosService.obtenerEmpresaIdDelUsuario(user);
-                empresaId = empresaIdOpt.orElse(null);
-            }
+            empresaId = servicioSeguridadContexto.resolverEmpresaPermitida(empresaId);
 
             List<TransicionEstadoConfig> transiciones = configuracionEstadosService.obtenerTransicionesPorTipoCultivo(tipoCultivoId, empresaId);
             return ResponseEntity.ok(transiciones);
@@ -400,11 +378,7 @@ public class ConfiguracionEstadosController {
             @AuthenticationPrincipal UserDetails userDetails) {
         try {
             // Si no se proporciona empresaId, obtenerlo del usuario
-            if (empresaId == null && userDetails != null) {
-                User user = userService.findByEmailWithAllRelations(userDetails.getUsername());
-                Optional<Long> empresaIdOpt = configuracionEstadosService.obtenerEmpresaIdDelUsuario(user);
-                empresaId = empresaIdOpt.orElse(null);
-            }
+            empresaId = servicioSeguridadContexto.resolverEmpresaPermitida(empresaId);
 
             List<TransicionEstadoConfig> transiciones = configuracionEstadosService.obtenerTransicionesValidasDesdeEstado(estadoOrigenId, empresaId);
             return ResponseEntity.ok(transiciones);
@@ -424,11 +398,7 @@ public class ConfiguracionEstadosController {
             @AuthenticationPrincipal UserDetails userDetails) {
         try {
             // Si no se proporciona empresaId, obtenerlo del usuario
-            if (empresaId == null && userDetails != null) {
-                User user = userService.findByEmailWithAllRelations(userDetails.getUsername());
-                Optional<Long> empresaIdOpt = configuracionEstadosService.obtenerEmpresaIdDelUsuario(user);
-                empresaId = empresaIdOpt.orElse(null);
-            }
+            empresaId = servicioSeguridadContexto.resolverEmpresaPermitida(empresaId);
 
             TransicionEstadoConfig creada = configuracionEstadosService.crearTransicion(transicion, tipoCultivoId, empresaId);
             return ResponseEntity.ok(creada);
@@ -484,11 +454,7 @@ public class ConfiguracionEstadosController {
             @AuthenticationPrincipal UserDetails userDetails) {
         try {
             // Si no se proporciona empresaId, obtenerlo del usuario
-            if (empresaId == null && userDetails != null) {
-                User user = userService.findByEmailWithAllRelations(userDetails.getUsername());
-                Optional<Long> empresaIdOpt = configuracionEstadosService.obtenerEmpresaIdDelUsuario(user);
-                empresaId = empresaIdOpt.orElse(null);
-            }
+            empresaId = servicioSeguridadContexto.resolverEmpresaPermitida(empresaId);
 
             boolean esValida = configuracionEstadosService.validarTransicion(estadoOrigenId, estadoDestinoId, empresaId);
             
@@ -516,11 +482,7 @@ public class ConfiguracionEstadosController {
             @AuthenticationPrincipal UserDetails userDetails) {
         try {
             // Si no se proporciona empresaId, obtenerlo del usuario
-            if (empresaId == null && userDetails != null) {
-                User user = userService.findByEmailWithAllRelations(userDetails.getUsername());
-                Optional<Long> empresaIdOpt = configuracionEstadosService.obtenerEmpresaIdDelUsuario(user);
-                empresaId = empresaIdOpt.orElse(null);
-            }
+            empresaId = servicioSeguridadContexto.resolverEmpresaPermitida(empresaId);
 
             List<TareaPorEstadoConfig> tareas = configuracionEstadosService.obtenerTareasPorEstado(estadoId, empresaId);
             return ResponseEntity.ok(tareas);
@@ -540,11 +502,7 @@ public class ConfiguracionEstadosController {
             @AuthenticationPrincipal UserDetails userDetails) {
         try {
             // Si no se proporciona empresaId, obtenerlo del usuario
-            if (empresaId == null && userDetails != null) {
-                User user = userService.findByEmailWithAllRelations(userDetails.getUsername());
-                Optional<Long> empresaIdOpt = configuracionEstadosService.obtenerEmpresaIdDelUsuario(user);
-                empresaId = empresaIdOpt.orElse(null);
-            }
+            empresaId = servicioSeguridadContexto.resolverEmpresaPermitida(empresaId);
 
             TareaPorEstadoConfig creada = configuracionEstadosService.crearTarea(tarea, tipoCultivoId, empresaId);
             return ResponseEntity.ok(creada);
@@ -614,11 +572,7 @@ public class ConfiguracionEstadosController {
             @AuthenticationPrincipal UserDetails userDetails) {
         try {
             // Si no se proporciona empresaId, obtenerlo del usuario
-            if (empresaId == null && userDetails != null) {
-                User user = userService.findByEmailWithAllRelations(userDetails.getUsername());
-                Optional<Long> empresaIdOpt = configuracionEstadosService.obtenerEmpresaIdDelUsuario(user);
-                empresaId = empresaIdOpt.orElse(null);
-            }
+            empresaId = servicioSeguridadContexto.resolverEmpresaPermitida(empresaId);
 
             boolean esPermitida = configuracionEstadosService.validarTareaParaEstado(estadoId, tipoLabor, empresaId);
             
@@ -641,11 +595,7 @@ public class ConfiguracionEstadosController {
             @RequestParam(required = false) Long empresaId,
             @AuthenticationPrincipal UserDetails userDetails) {
         try {
-            if (empresaId == null && userDetails != null) {
-                User user = userService.findByEmailWithAllRelations(userDetails.getUsername());
-                Optional<Long> empresaIdOpt = configuracionEstadosService.obtenerEmpresaIdDelUsuario(user);
-                empresaId = empresaIdOpt.orElse(null);
-            }
+            empresaId = servicioSeguridadContexto.resolverEmpresaPermitida(empresaId);
             return ResponseEntity.ok(
                 configuracionEstadosService.validarConfiguracionCompleta(tipoCultivoId, empresaId));
         } catch (Exception e) {

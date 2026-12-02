@@ -8,7 +8,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -30,7 +29,6 @@ public class ConfiguracionPorcinoController {
     }
 
     @GetMapping
-    @Transactional(readOnly = true)
     public ResponseEntity<List<ConfiguracionPorcino>> obtenerTodas(@AuthenticationPrincipal UserDetails userDetails) {
         try {
             User user = obtenerUsuario(userDetails);
@@ -47,7 +45,6 @@ public class ConfiguracionPorcinoController {
     }
 
     @GetMapping("/categoria/{categoria}")
-    @Transactional(readOnly = true)
     public ResponseEntity<List<ConfiguracionPorcino>> obtenerPorCategoria(
             @PathVariable String categoria,
             @AuthenticationPrincipal UserDetails userDetails) {
@@ -66,7 +63,6 @@ public class ConfiguracionPorcinoController {
     }
 
     @GetMapping("/{clave}")
-    @Transactional(readOnly = true)
     public ResponseEntity<ConfiguracionPorcino> obtenerPorClave(
             @PathVariable String clave,
             @AuthenticationPrincipal UserDetails userDetails) {

@@ -57,4 +57,10 @@ export const avicolaCrianzaMenu: MenuItem[] = [
     icono: 'CalendarDays',
     ruta: '/avicola-crianza/configuracion/periodos',
   },
+  {
+    id: 'ayuda',
+    nombre: 'Ayuda',
+    icono: 'Book',
+    ruta: '/avicola-crianza/ayuda',
+  },
 ];

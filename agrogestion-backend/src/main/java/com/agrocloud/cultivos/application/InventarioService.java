@@ -2,6 +2,7 @@ package com.agrocloud.cultivos.application;
 
 import com.agrocloud.core.domain.User;
 import com.agrocloud.core.inventory.application.InventoryService;
+import com.agrocloud.core.security.ServicioSeguridadContexto;
 import com.agrocloud.core.inventory.domain.InventoryOrigin;
 import com.agrocloud.core.inventory.domain.InventoryResult;
 import com.agrocloud.core.inventory.domain.MovimientoInventarioDTO;
@@ -25,12 +26,15 @@ public class InventarioService {
     @Autowired
     private InventoryService inventoryService;
 
+    @Autowired
+    private ServicioSeguridadContexto servicioSeguridadContexto;
+
     /**
      * Actualiza el inventario cuando se crea o edita una labor.
      */
     public void actualizarInventarioLabor(Long laborId, List<LaborInsumo> insumosNuevos,
                                          List<LaborInsumo> insumosAnteriores, User usuario) {
-        Long empresaId = usuario.getEmpresa() != null ? usuario.getEmpresa().getId() : null;
+        Long empresaId = empresaDeOperacion(usuario);
         if (empresaId == null) throw new IllegalStateException("Usuario sin empresa para actualizar inventario");
         Long usuarioId = usuario.getId();
 
@@ -53,7 +57,7 @@ public class InventarioService {
      */
     public void restaurarInventarioLabor(List<LaborInsumo> insumosLabor, User usuario, String motivo) {
         if (insumosLabor == null || insumosLabor.isEmpty()) return;
-        Long empresaId = usuario.getEmpresa() != null ? usuario.getEmpresa().getId() : null;
+        Long empresaId = empresaDeOperacion(usuario);
         if (empresaId == null) throw new IllegalStateException("Usuario sin empresa");
         Long laborId = insumosLabor.get(0).getLabor() != null ? insumosLabor.get(0).getLabor().getId() : null;
         Long usuarioId = usuario.getId();
@@ -98,6 +102,14 @@ public class InventarioService {
         return inventoryService.obtenerEmpresaIdDeProducto(insumoId)
                 .map(empresaId -> inventoryService.hayStockSuficiente(empresaId, insumoId, cantidadRequerida))
                 .orElse(false);
+    }
+
+    private Long empresaDeOperacion(User usuario) {
+        try {
+            return servicioSeguridadContexto.obtenerEmpresaIdActual();
+        } catch (RuntimeException ex) {
+            return usuario.getEmpresa() != null ? usuario.getEmpresa().getId() : null;
+        }
     }
 
     public static class InsufficientStockException extends RuntimeException {

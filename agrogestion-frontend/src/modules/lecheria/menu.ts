@@ -68,4 +68,10 @@ export const lecheriaMenu: MenuItem[] = [
     icono: 'CalendarDays',
     ruta: '/lecheria/configuracion/periodos',
   },
+  {
+    id: 'ayuda',
+    nombre: 'Ayuda',
+    icono: 'Book',
+    ruta: '/lecheria/ayuda',
+  },
 ];

@@ -1,7 +1,7 @@
 package com.agrocloud.cultivos.application;
 
+import com.agrocloud.core.application.port.ConsultaEmpresa;
 import com.agrocloud.core.domain.Empresa;
-import com.agrocloud.core.infrastructure.EmpresaRepository;
 import com.agrocloud.cultivos.domain.*;
 import com.agrocloud.cultivos.infrastructure.*;
 import com.agrocloud.dto.wizard.WizardCultivoPropuestaDto;
@@ -22,7 +22,7 @@ public class ServicioWizardCultivoPersistencia {
             .map(Enum::name)
             .collect(Collectors.toSet());
 
-    private final EmpresaRepository empresaRepository;
+    private final ConsultaEmpresa consultaEmpresa;
     private final TipoCultivoRepository tipoCultivoRepository;
     private final EstadoLoteConfigRepository estadoLoteConfigRepository;
     private final TransicionEstadoConfigRepository transicionEstadoConfigRepository;
@@ -32,7 +32,7 @@ public class ServicioWizardCultivoPersistencia {
     private final CultivoRepository cultivoRepository;
 
     public ServicioWizardCultivoPersistencia(
-            EmpresaRepository empresaRepository,
+            ConsultaEmpresa consultaEmpresa,
             TipoCultivoRepository tipoCultivoRepository,
             EstadoLoteConfigRepository estadoLoteConfigRepository,
             TransicionEstadoConfigRepository transicionEstadoConfigRepository,
@@ -40,7 +40,7 @@ public class ServicioWizardCultivoPersistencia {
             PlantillaLaborRepository plantillaLaborRepository,
             PlotRepository plotRepository,
             CultivoRepository cultivoRepository) {
-        this.empresaRepository = empresaRepository;
+        this.consultaEmpresa = consultaEmpresa;
         this.tipoCultivoRepository = tipoCultivoRepository;
         this.estadoLoteConfigRepository = estadoLoteConfigRepository;
         this.transicionEstadoConfigRepository = transicionEstadoConfigRepository;
@@ -55,7 +55,7 @@ public class ServicioWizardCultivoPersistencia {
         if (dto == null || dto.getTipoCultivo() == null || dto.getTipoCultivo().getNombre() == null || dto.getTipoCultivo().getNombre().isBlank()) {
             throw new IllegalArgumentException("Nombre de tipo de cultivo obligatorio");
         }
-        Empresa empresa = empresaRepository.findById(empresaId)
+        Empresa empresa = consultaEmpresa.porId(empresaId)
                 .orElseThrow(() -> new IllegalArgumentException("Empresa no encontrada"));
 
         String nombreBase = dto.getTipoCultivo().getNombre().trim();

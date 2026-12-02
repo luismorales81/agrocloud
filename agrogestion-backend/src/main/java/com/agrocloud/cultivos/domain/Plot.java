@@ -78,6 +78,10 @@ public class Plot {
     @Column(name = "liberado_para_siembra", nullable = false)
     private Boolean liberadoParaSiembra = false;
 
+    /** Si es verdadero, el recálculo no pisa el estado hasta una siembra o cosecha posterior. */
+    @Column(name = "estado_fijado_manualmente", nullable = false)
+    private Boolean estadoFijadoManualmente = false;
+
     @Column(name = "ciclo_activo_id")
     private Long cicloActivoId;
 
@@ -197,6 +201,10 @@ public class Plot {
     public void setTipoUso(TipoUsoLote tipoUso) { this.tipoUso = tipoUso; }
     public Boolean getLiberadoParaSiembra() { return liberadoParaSiembra != null ? liberadoParaSiembra : false; }
     public void setLiberadoParaSiembra(Boolean liberadoParaSiembra) { this.liberadoParaSiembra = Boolean.TRUE.equals(liberadoParaSiembra); }
+    public Boolean getEstadoFijadoManualmente() { return Boolean.TRUE.equals(estadoFijadoManualmente); }
+    public void setEstadoFijadoManualmente(Boolean estadoFijadoManualmente) {
+        this.estadoFijadoManualmente = Boolean.TRUE.equals(estadoFijadoManualmente);
+    }
     public Long getCicloActivoId() { return cicloActivoId; }
     public void setCicloActivoId(Long cicloActivoId) { this.cicloActivoId = cicloActivoId; }
 
@@ -238,12 +246,14 @@ public class Plot {
         this.estadoConfigurado = null;
         this.fechaUltimoCambioEstado = LocalDateTime.now();
         this.motivoCambioEstado = motivo;
+        this.estadoFijadoManualmente = true;
     }
     public void cambiarEstadoConfigurado(EstadoLoteConfig nuevoEstado, String motivo) {
         this.estadoConfigurado = nuevoEstado;
         this.estado = MapeadorEstadoLoteConfig.mapearAEnum(nuevoEstado);
         this.fechaUltimoCambioEstado = LocalDateTime.now();
         this.motivoCambioEstado = motivo;
+        this.estadoFijadoManualmente = true;
     }
     public long calcularDiasDesdeSiembra() {
         return fechaSiembra == null ? 0 : java.time.temporal.ChronoUnit.DAYS.between(fechaSiembra, LocalDate.now());

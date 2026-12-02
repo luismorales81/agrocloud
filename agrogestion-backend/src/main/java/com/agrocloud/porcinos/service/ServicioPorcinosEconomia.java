@@ -1,8 +1,8 @@
 package com.agrocloud.porcinos.service;
 
+import com.agrocloud.core.application.port.ConsultaInsumo;
+import com.agrocloud.core.application.port.ConsultaSalidasInventario;
 import com.agrocloud.core.inventory.domain.MovimientoInventario;
-import com.agrocloud.core.inventory.infrastructure.InsumoRepository;
-import com.agrocloud.core.inventory.infrastructure.MovimientoInventarioRepository;
 import com.agrocloud.core.security.ServicioSeguridadContexto;
 import com.agrocloud.model.enums.TipoMovimiento;
 import com.agrocloud.porcinos.model.dto.PorcinosResumenEconomicoRespuesta;
@@ -29,8 +29,8 @@ public class ServicioPorcinosEconomia {
     private final PorcinosConsumoRepository consumoRepository;
     private final PorcinosEventoSanitarioRepository eventoSanitarioRepository;
     private final PorcinosVentaRepository ventaRepository;
-    private final InsumoRepository insumoRepository;
-    private final MovimientoInventarioRepository movimientoInventarioRepository;
+    private final ConsultaInsumo consultaInsumo;
+    private final ConsultaSalidasInventario consultaSalidasInventario;
 
     public ServicioPorcinosEconomia(
             ServicioSeguridadContexto servicioSeguridadContexto,
@@ -38,15 +38,15 @@ public class ServicioPorcinosEconomia {
             PorcinosConsumoRepository consumoRepository,
             PorcinosEventoSanitarioRepository eventoSanitarioRepository,
             PorcinosVentaRepository ventaRepository,
-            InsumoRepository insumoRepository,
-            MovimientoInventarioRepository movimientoInventarioRepository) {
+            ConsultaInsumo consultaInsumo,
+            ConsultaSalidasInventario consultaSalidasInventario) {
         this.servicioSeguridadContexto = servicioSeguridadContexto;
         this.servicioLotes = servicioLotes;
         this.consumoRepository = consumoRepository;
         this.eventoSanitarioRepository = eventoSanitarioRepository;
         this.ventaRepository = ventaRepository;
-        this.insumoRepository = insumoRepository;
-        this.movimientoInventarioRepository = movimientoInventarioRepository;
+        this.consultaInsumo = consultaInsumo;
+        this.consultaSalidasInventario = consultaSalidasInventario;
     }
 
     @Transactional(readOnly = true)
@@ -60,7 +60,7 @@ public class ServicioPorcinosEconomia {
         boolean hayPrecioAlimento = false;
         for (PorcinosConsumo c : consumos) {
             totalAlimentoKg = totalAlimentoKg.add(c.getCantidadKg());
-            var insumo = insumoRepository.findById(c.getInsumoId()).orElse(null);
+            var insumo = consultaInsumo.porId(c.getInsumoId()).orElse(null);
             if (insumo != null && insumo.getPrecioUnitario() != null) {
                 costoAlimento = costoAlimento.add(insumo.getPrecioUnitario().multiply(c.getCantidadKg()));
                 hayPrecioAlimento = true;
@@ -101,8 +101,8 @@ public class ServicioPorcinosEconomia {
         if (referenciaIds.isEmpty()) {
             return null;
         }
-        List<MovimientoInventario> movimientos = movimientoInventarioRepository
-                .listarSalidasPorOrigenYReferencias(ORIGEN_INVENTARIO, referenciaIds);
+        List<MovimientoInventario> movimientos = consultaSalidasInventario
+                .salidasPorOrigenYReferencias(ORIGEN_INVENTARIO, referenciaIds);
         if (movimientos.isEmpty()) {
             return null;
         }

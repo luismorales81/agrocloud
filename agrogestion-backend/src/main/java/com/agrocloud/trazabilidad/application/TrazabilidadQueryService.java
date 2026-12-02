@@ -1,18 +1,14 @@
 package com.agrocloud.trazabilidad.application;
 
 import com.agrocloud.cultivos.domain.Plot;
-import com.agrocloud.cultivos.infrastructure.PlotRepository;
 import com.agrocloud.cultivos.domain.HistorialCosecha;
 import com.agrocloud.cultivos.domain.Labor;
 import com.agrocloud.cultivos.domain.LaborInsumo;
 import com.agrocloud.porcinos.domain.EventoSanitario;
 import com.agrocloud.porcinos.domain.Recria;
-import com.agrocloud.porcinos.infrastructure.EventoSanitarioRepository;
-import com.agrocloud.porcinos.infrastructure.RecriaRepository;
 import com.agrocloud.core.inventory.domain.Insumo;
-import com.agrocloud.cultivos.infrastructure.HistorialCosechaRepository;
-import com.agrocloud.cultivos.infrastructure.LaborInsumoRepository;
-import com.agrocloud.cultivos.infrastructure.LaborRepository;
+import com.agrocloud.core.application.port.ConsultaCultivosTrazabilidad;
+import com.agrocloud.core.application.port.ConsultaPorcinosTrazabilidad;
 import com.agrocloud.core.domain.Empresa;
 import com.agrocloud.core.domain.Campana;
 import com.agrocloud.core.application.CampanaContextService;
@@ -36,17 +32,9 @@ import java.util.stream.Collectors;
 public class TrazabilidadQueryService {
 
     @Autowired
-    private PlotRepository plotRepository;
+    private ConsultaCultivosTrazabilidad consultaCultivos;
     @Autowired
-    private HistorialCosechaRepository historialCosechaRepository;
-    @Autowired
-    private RecriaRepository recriaRepository;
-    @Autowired
-    private LaborRepository laborRepository;
-    @Autowired
-    private LaborInsumoRepository laborInsumoRepository;
-    @Autowired
-    private EventoSanitarioRepository eventoSanitarioRepository;
+    private ConsultaPorcinosTrazabilidad consultaPorcinos;
 
     @Autowired
     @Qualifier("campanaContextServiceCore")
@@ -67,7 +55,7 @@ public class TrazabilidadQueryService {
 
     private HechosTrazabilidadDocumento construirParaCosecha(
             Long idHistorial, Empresa empresa, TrazabilidadCertificacion certificacion) {
-        HistorialCosecha hc = historialCosechaRepository.findByIdConLoteCampoEmpresa(idHistorial)
+        HistorialCosecha hc = consultaCultivos.cosechaPorIdConLoteCampoEmpresa(idHistorial)
                 .orElseThrow(() -> new IllegalArgumentException("Cosecha (historial) no encontrada: " + idHistorial));
         verificarEmpresa(hc.getLote().getCampo().getEmpresa().getId(), empresa);
         return construirParaLote(
@@ -83,7 +71,7 @@ public class TrazabilidadQueryService {
     }
 
     private HechosTrazabilidadDocumento construirParaRecria(Long recriaId, Empresa empresa, TrazabilidadCertificacion cert) {
-        Recria recria = recriaRepository.findByIdAndEmpresa(recriaId, empresa)
+        Recria recria = consultaPorcinos.recriaPorIdYEmpresa(recriaId, empresa)
                 .orElseThrow(() -> new IllegalArgumentException("Recria no encontrada o no pertenece a la empresa: " + recriaId));
         HechosTrazabilidadDocumento doc = construirParaLote(
                 recria.getLoteId(), empresa, null, null, cert,
@@ -92,7 +80,7 @@ public class TrazabilidadQueryService {
                 false
         );
         // Solo eventos vinculados a esta recría (entidad = LOTE en dominio, id = recria)
-        List<EventoSanitario> evs = eventoSanitarioRepository.findByEmpresaYEntidadConTipo(
+        List<EventoSanitario> evs = consultaPorcinos.eventosPorEmpresaYEntidad(
                 empresa, EventoSanitario.TipoEntidad.LOTE, recria.getId());
         añadirEventos(doc, evs, recria.getId());
         return doc;
@@ -112,7 +100,7 @@ public class TrazabilidadQueryService {
             String descripcionAlcance,
             String nombreLoteOverride,
             boolean incluirEventosTodasLasRecriasDelLote) {
-        Plot plot = plotRepository.findByIdConCampoYEmpresa(loteId)
+        Plot plot = consultaCultivos.lotePorIdConCampoYEmpresa(loteId)
                 .orElseThrow(() -> new IllegalArgumentException("Lote no encontrado: " + loteId));
         verificarEmpresa(plot.getCampo().getEmpresa().getId(), empresa);
         HechosTrazabilidadDocumento d = new HechosTrazabilidadDocumento();
@@ -125,7 +113,7 @@ public class TrazabilidadQueryService {
         d.setNombreCertificacion(cert.getDescripcion() != null ? cert.getDescripcion() : cert.getCodigo());
         d.setFechaCorteDesde(desde);
         d.setFechaCorteHasta(hasta);
-        List<Labor> labores = laborRepository.findByLoteIdAndActivoTrue(loteId);
+        List<Labor> labores = consultaCultivos.laboresActivasPorLote(loteId);
         if (desde != null && hasta != null) {
             labores = labores.stream()
                     .filter(l -> laborEnRangoDeFechas(l, desde, hasta))
@@ -144,7 +132,7 @@ public class TrazabilidadQueryService {
             enriquecerConCampanaActiva(d, empresa);
             return d;
         }
-        List<LaborInsumo> li = laborInsumoRepository.findByLaborIdInWithInsumo(laborIds);
+        List<LaborInsumo> li = consultaCultivos.insumosPorLabores(laborIds);
         for (LaborInsumo u : li) {
             Insumo ins = u.getInsumo();
             HechosTrazabilidadDocumento.LineaInsumoLabor t = new HechosTrazabilidadDocumento.LineaInsumoLabor();
@@ -160,8 +148,8 @@ public class TrazabilidadQueryService {
         }
         // Trazabilidad sanitaria en parcela: recrías asociadas al número de lote
         if (incluirEventosTodasLasRecriasDelLote) {
-            for (Recria r : recriaRepository.findByLoteIdAndActivoTrue(loteId)) {
-                List<EventoSanitario> re = eventoSanitarioRepository.findByEmpresaYEntidadConTipo(
+            for (Recria r : consultaPorcinos.recriasActivasPorLote(loteId)) {
+                List<EventoSanitario> re = consultaPorcinos.eventosPorEmpresaYEntidad(
                         empresa, EventoSanitario.TipoEntidad.LOTE, r.getId());
                 añadirEventos(d, re, r.getId());
             }

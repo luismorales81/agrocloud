@@ -11,10 +11,10 @@ import com.agrocloud.core.inventory.domain.InventoryOrigin;
 import com.agrocloud.core.inventory.domain.InventoryResult;
 import com.agrocloud.dto.InventarioGranoDTO;
 import com.agrocloud.dto.VentaGranoRequest;
-import com.agrocloud.core.infrastructure.IngresoRepository;
+import com.agrocloud.core.application.port.ConsultaInventarioGrano;
+import com.agrocloud.core.application.port.RegistroIngreso;
+import com.agrocloud.core.application.port.RegistroMovimientoGrano;
 import com.agrocloud.model.enums.ModuloSistema;
-import com.agrocloud.core.inventory.infrastructure.InventarioGranoRepository;
-import com.agrocloud.core.inventory.infrastructure.MovimientoInventarioGranoRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
@@ -33,16 +33,13 @@ import java.util.stream.Collectors;
 public class InventarioGranoService {
 
     @Autowired
-    @Qualifier("inventarioGranoRepositoryInventario")
-    private InventarioGranoRepository inventarioRepository;
+    private ConsultaInventarioGrano consultaInventarioGrano;
 
     @Autowired
-    @Qualifier("movimientoInventarioGranoRepositoryInventario")
-    private MovimientoInventarioGranoRepository movimientoRepository;
+    private RegistroMovimientoGrano registroMovimientoGrano;
 
     @Autowired
-    @Qualifier("ingresoRepositoryCore")
-    private IngresoRepository ingresoRepository;
+    private RegistroIngreso registroIngreso;
 
     @Autowired
     private InventoryService inventoryService;
@@ -58,9 +55,9 @@ public class InventarioGranoService {
         System.out.println("[INVENTARIO_SERVICE] Creando inventario desde cosecha ID: " + cosecha.getId());
         
         // Verificar si ya existe inventario para esta cosecha
-        if (inventarioRepository.findByCosechaId(cosecha.getId()).isPresent()) {
+        if (consultaInventarioGrano.porCosecha(cosecha.getId()).isPresent()) {
             System.out.println("[INVENTARIO_SERVICE] Ya existe inventario para esta cosecha");
-            return inventarioRepository.findByCosechaId(cosecha.getId()).get();
+            return consultaInventarioGrano.porCosecha(cosecha.getId()).get();
         }
 
         InventarioGrano inventario = new InventarioGrano(
@@ -83,7 +80,7 @@ public class InventarioGranoService {
             inventario.setCampanaId(campanaId);
         }
 
-        inventario = inventarioRepository.save(inventario);
+        inventario = consultaInventarioGrano.guardar(inventario);
         System.out.println("[INVENTARIO_SERVICE] Inventario creado con ID: " + inventario.getId());
 
         // Registrar movimiento de entrada
@@ -95,7 +92,7 @@ public class InventarioGranoService {
             cosecha.getFechaCosecha()
         );
         movimiento.setObservaciones("Entrada automática desde cosecha ID " + cosecha.getId());
-        movimientoRepository.save(movimiento);
+        registroMovimientoGrano.guardar(movimiento);
 
         return inventario;
     }
@@ -106,7 +103,7 @@ public class InventarioGranoService {
     public Long venderGrano(VentaGranoRequest request, User usuario) {
         System.out.println("[INVENTARIO_SERVICE] Procesando venta de grano");
         
-        InventarioGrano inventario = inventarioRepository.findById(request.getInventarioId())
+        InventarioGrano inventario = consultaInventarioGrano.porId(request.getInventarioId())
             .orElseThrow(() -> new RuntimeException("Inventario no encontrado"));
         Long empresaId = inventario.getCultivo() != null && inventario.getCultivo().getEmpresa() != null
                 ? inventario.getCultivo().getEmpresa().getId() : null;
@@ -118,7 +115,7 @@ public class InventarioGranoService {
         if (!r.exito()) {
             throw new RuntimeException(r.mensaje() != null ? r.mensaje() : "Error al descontar inventario");
         }
-        inventario = inventarioRepository.findById(request.getInventarioId()).orElse(inventario);
+        inventario = consultaInventarioGrano.porId(request.getInventarioId()).orElse(inventario);
 
         BigDecimal montoTotal = request.getCantidadVender().multiply(request.getPrecioVentaUnitario());
 
@@ -135,7 +132,7 @@ public class InventarioGranoService {
         movimiento.setClienteDestino(request.getClienteComprador());
         movimiento.setObservaciones(request.getObservaciones());
 
-        movimiento = movimientoRepository.save(movimiento);
+        movimiento = registroMovimientoGrano.guardar(movimiento);
 
         // Crear ingreso en finanzas
         Ingreso ingreso = new Ingreso();
@@ -156,13 +153,13 @@ public class InventarioGranoService {
         ingreso.setTipoReferencia(ServicioLibroEmpresa.REF_VENTA_GRANO);
         ingreso.setReferenciaHechoId(movimiento.getId());
         
-        Ingreso ingresoGuardado = ingresoRepository.save(ingreso);
+        Ingreso ingresoGuardado = registroIngreso.guardar(ingreso);
         System.out.println("[INVENTARIO_SERVICE] Ingreso creado con ID: " + ingresoGuardado.getId());
 
         // Actualizar movimiento con referencia al ingreso
         movimiento.setReferenciaTipo("INGRESO");
         movimiento.setReferenciaId(ingresoGuardado.getId());
-        movimientoRepository.save(movimiento);
+        registroMovimientoGrano.guardar(movimiento);
 
         System.out.println("[INVENTARIO_SERVICE] Venta procesada exitosamente. Movimiento ID: " + movimiento.getId());
         return ingresoGuardado.getId();
@@ -173,7 +170,7 @@ public class InventarioGranoService {
      */
     @Transactional(readOnly = true)
     public List<InventarioGranoDTO> obtenerInventarioPorUsuario(Long usuarioId) {
-        List<InventarioGrano> inventarios = inventarioRepository.findByUsuarioIdOrderByFechaIngresoDesc(usuarioId);
+        List<InventarioGrano> inventarios = consultaInventarioGrano.porUsuarioMasReciente(usuarioId);
         return inventarios.stream()
             .map(this::convertirADTO)
             .collect(Collectors.toList());
@@ -184,8 +181,8 @@ public class InventarioGranoService {
      */
     @Transactional(readOnly = true)
     public List<InventarioGranoDTO> obtenerInventarioDisponible(Long usuarioId) {
-        List<InventarioGrano> inventarios = inventarioRepository
-            .findByUsuarioIdAndEstadoOrderByFechaIngresoDesc(usuarioId, "DISPONIBLE");
+        List<InventarioGrano> inventarios = consultaInventarioGrano
+            .porUsuarioYEstadoMasReciente(usuarioId, "DISPONIBLE");
         return inventarios.stream()
             .filter(i -> i.getCantidadDisponible().compareTo(BigDecimal.ZERO) > 0)
             .map(this::convertirADTO)

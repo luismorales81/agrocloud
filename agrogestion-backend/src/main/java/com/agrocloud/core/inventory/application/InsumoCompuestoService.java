@@ -3,11 +3,12 @@ import com.agrocloud.core.domain.User;
 import com.agrocloud.core.domain.Empresa;
 
 import com.agrocloud.core.application.EmpresaContextService;
+import com.agrocloud.core.application.port.PrecioGranoPropio;
+import com.agrocloud.core.application.port.VinculoCultivoComponente;
 import com.agrocloud.cultivos.domain.Cultivo;
-import com.agrocloud.cultivos.infrastructure.CultivoRepository;
 
+import com.agrocloud.core.application.port.RecetasPorEtapa;
 import com.agrocloud.porcinos.domain.RecetaAlimentacionPorEtapa;
-import com.agrocloud.porcinos.infrastructure.RecetaAlimentacionPorEtapaRepository;
 import com.agrocloud.core.inventory.domain.ComponenteInsumoCompuesto;
 import com.agrocloud.core.inventory.domain.Insumo;
 import com.agrocloud.core.inventory.domain.InsumoCompuesto;
@@ -21,8 +22,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Servicio para gestionar insumos compuestos (recetas/formulas de alimento)
@@ -39,15 +42,19 @@ public class InsumoCompuestoService {
     private ComponenteInsumoCompuestoRepository componenteRepository;
 
     @Autowired
-    private RecetaAlimentacionPorEtapaRepository recetaEtapaRepository;
+    private RecetasPorEtapa recetasPorEtapa;
+
+    @Autowired
+    private PrecioGranoPropio precioGranoPropio;
+
+    private final ThreadLocal<Set<Long>> costosEnCalculo = ThreadLocal.withInitial(HashSet::new);
 
     @Autowired
     @Qualifier("insumoRepositoryInventario")
     private InsumoRepository insumoRepository;
 
     @Autowired
-    @Qualifier("cultivoRepositoryCultivos")
-    private CultivoRepository cultivoRepository;
+    private VinculoCultivoComponente vinculoCultivoComponente;
 
     @Autowired
     @Qualifier("empresaContextServiceCore")
@@ -89,8 +96,8 @@ public class InsumoCompuestoService {
                 insumoOpt.ifPresent(componente::setInsumo);
             } else if (componente.getTipoComponente() == ComponenteInsumoCompuesto.TipoComponente.GRANO_PROPIO && 
                        componente.getCultivo() != null && componente.getCultivo().getId() != null) {
-                Optional<Cultivo> cultivoOpt = cultivoRepository.findById(componente.getCultivo().getId());
-                cultivoOpt.ifPresent(componente::setCultivo);
+                vinculoCultivoComponente.reemplazarPorPersistidoSiExiste(
+                        componente, componente.getCultivo().getId());
             } else if (componente.getTipoComponente() == ComponenteInsumoCompuesto.TipoComponente.INSUMO_COMPUESTO && 
                        componente.getInsumoCompuestoPadre() != null && 
                        componente.getInsumoCompuestoPadre().getId() != null) {
@@ -162,6 +169,11 @@ public class InsumoCompuestoService {
             return;
         }
         InsumoCompuesto insumoActualizado = insumoOpt.get();
+        Set<Long> enCurso = costosEnCalculo.get();
+        if (!enCurso.add(insumoActualizado.getId())) {
+            return;
+        }
+        try {
         List<ComponenteInsumoCompuesto> componentes = componenteRepository.findByInsumoCompuesto(insumoActualizado);
         
         if (componentes.isEmpty()) {
@@ -187,14 +199,29 @@ public class InsumoCompuestoService {
             if (componente.getInsumo() != null) {
                 precioUnitario = componente.getInsumo().getPrecioUnitario();
             } else if (componente.getCultivo() != null) {
-                // Usar precio del cultivo (se puede obtener de DatosEconomicosPorcino o calcular)
-                precioUnitario = calcularPrecioCultivo(componente.getCultivo());
+                Long idEmpresa = insumoActualizado.getEmpresa() != null
+                        ? insumoActualizado.getEmpresa().getId() : null;
+                Optional<BigDecimal> precio = precioGranoPropio.porKilo(
+                        componente.getCultivo().getId(), idEmpresa);
+                if (precio.isEmpty()) {
+                    insumoActualizado.setCostoUnitarioCalculado(null);
+                    insumoCompuestoRepository.save(insumoActualizado);
+                    return;
+                }
+                precioUnitario = precio.get();
             } else if (componente.getInsumoCompuestoPadre() != null) {
-                precioUnitario = componente.getInsumoCompuestoPadre().getCostoUnitario();
+                InsumoCompuesto padre = componente.getInsumoCompuestoPadre();
+                if (padre.getCostoUnitarioManual() != null
+                        && padre.getCostoUnitarioManual().compareTo(BigDecimal.ZERO) > 0) {
+                    precioUnitario = padre.getCostoUnitarioManual();
+                } else {
+                    recalcularCostoUnitario(padre);
+                    precioUnitario = padre.getCostoUnitarioCalculado();
+                }
                 if (precioUnitario == null) {
-                    // Recalcular recursivamente
-                    recalcularCostoUnitario(componente.getInsumoCompuestoPadre());
-                    precioUnitario = componente.getInsumoCompuestoPadre().getCostoUnitario();
+                    insumoActualizado.setCostoUnitarioCalculado(null);
+                    insumoCompuestoRepository.save(insumoActualizado);
+                    return;
                 }
             }
 
@@ -205,37 +232,38 @@ public class InsumoCompuestoService {
             }
         }
 
-        // Aplicar rendimiento
+        if (insumoActualizado.getRendimiento() == null
+                || insumoActualizado.getRendimiento().compareTo(BigDecimal.ZERO) == 0) {
+            insumoActualizado.setCostoUnitarioCalculado(null);
+            insumoCompuestoRepository.save(insumoActualizado);
+            return;
+        }
+
         BigDecimal costoUnitario = costoTotal100kg.divide(
             insumoActualizado.getRendimiento(), 2, RoundingMode.HALF_UP);
 
         insumoActualizado.setCostoUnitarioCalculado(costoUnitario);
         insumoCompuestoRepository.save(insumoActualizado);
-    }
-
-    /**
-     * Calcular precio de un cultivo (grano propio)
-     * Por ahora usa un valor por defecto, pero se puede integrar con DatosEconomicosPorcino
-     */
-    private BigDecimal calcularPrecioCultivo(Cultivo cultivo) {
-        // TODO: Integrar con DatosEconomicosPorcino para obtener precio real
-        // Por ahora retornar un valor estimado
-        return BigDecimal.valueOf(0.30); // $0.30 por kg de maíz/soja
+        } finally {
+            enCurso.remove(insumoActualizado.getId());
+            if (enCurso.isEmpty()) {
+                costosEnCalculo.remove();
+            }
+        }
     }
 
     /**
      * Obtener insumos compuestos por empresa
      */
-    @Transactional(readOnly = true)
+    @Transactional
     public List<InsumoCompuesto> obtenerInsumosCompuestos(User user) {
         Optional<Empresa> empresaOpt = empresaContextService.obtenerEmpresaPrincipalDelUsuario(user.getId());
         if (empresaOpt.isEmpty()) {
             return List.of();
         }
-        // Los componentes ya se cargan automáticamente con EAGER fetch
         List<InsumoCompuesto> insumos = insumoCompuestoRepository.findByEmpresaAndActivoTrue(empresaOpt.get());
-        // Poblar información adicional de componentes
         for (InsumoCompuesto insumo : insumos) {
+            refrescarCostoCalculado(insumo);
             poblarInformacionComponentes(insumo.getComponentes());
         }
         return insumos;
@@ -244,19 +272,26 @@ public class InsumoCompuestoService {
     /**
      * Obtener insumo compuesto por ID
      */
-    @Transactional(readOnly = true)
+    @Transactional
     public Optional<InsumoCompuesto> obtenerInsumoCompuestoPorId(Long id, User user) {
         Optional<Empresa> empresaOpt = empresaContextService.obtenerEmpresaPrincipalDelUsuario(user.getId());
         if (empresaOpt.isEmpty()) {
             return Optional.empty();
         }
-        // Los componentes ya se cargan automáticamente con EAGER fetch
         Optional<InsumoCompuesto> insumoOpt = insumoCompuestoRepository.findByIdAndEmpresaAndActivoTrue(id, empresaOpt.get());
         if (insumoOpt.isPresent()) {
-            // Poblar información adicional de componentes
+            refrescarCostoCalculado(insumoOpt.get());
             poblarInformacionComponentes(insumoOpt.get().getComponentes());
         }
         return insumoOpt;
+    }
+
+    private void refrescarCostoCalculado(InsumoCompuesto insumo) {
+        if (insumo.getCostoUnitarioManual() != null
+                && insumo.getCostoUnitarioManual().compareTo(BigDecimal.ZERO) > 0) {
+            return;
+        }
+        recalcularCostoUnitario(insumo);
     }
 
     /**
@@ -314,18 +349,16 @@ public class InsumoCompuestoService {
         }
 
         // Si se marca como por defecto, desmarcar otros de la misma etapa
-        List<RecetaAlimentacionPorEtapa> existentes = recetaEtapaRepository
-            .findByEmpresaAndEtapaAndActivoTrue(empresaOpt.get(), etapa);
+        List<RecetaAlimentacionPorEtapa> existentes = recetasPorEtapa
+            .activas(empresaOpt.get(), etapa);
         
-        // Si ya existe una receta por defecto, desmarcarla
-        Optional<RecetaAlimentacionPorEtapa> recetaDefectoExistente = recetaEtapaRepository
-            .findByEmpresaAndEtapaAndEsPorDefectoTrueAndActivoTrue(empresaOpt.get(), etapa);
+        Optional<RecetaAlimentacionPorEtapa> recetaDefectoExistente = recetasPorEtapa
+            .porDefectoActiva(empresaOpt.get(), etapa);
         
         if (recetaDefectoExistente.isPresent()) {
-            // Desmarcar la receta existente como por defecto
             RecetaAlimentacionPorEtapa existente = recetaDefectoExistente.get();
             existente.setEsPorDefecto(false);
-            recetaEtapaRepository.save(existente);
+            recetasPorEtapa.guardar(existente);
         }
         
         RecetaAlimentacionPorEtapa receta = new RecetaAlimentacionPorEtapa();
@@ -335,7 +368,7 @@ public class InsumoCompuestoService {
         receta.setEmpresa(empresaOpt.get());
         receta.setEsPorDefecto(existentes.isEmpty() || recetaDefectoExistente.isEmpty()); // Primera receta o si no hay por defecto
 
-        return recetaEtapaRepository.save(receta);
+        return recetasPorEtapa.guardar(receta);
     }
 
     /**
@@ -348,7 +381,7 @@ public class InsumoCompuestoService {
         if (empresaOpt.isEmpty()) {
             return List.of();
         }
-        return recetaEtapaRepository.findByEmpresaAndEtapaAndActivoTrue(empresaOpt.get(), etapa);
+        return recetasPorEtapa.activas(empresaOpt.get(), etapa);
     }
 
     /**
@@ -361,8 +394,7 @@ public class InsumoCompuestoService {
         if (empresaOpt.isEmpty()) {
             return Optional.empty();
         }
-        return recetaEtapaRepository.findByEmpresaAndEtapaAndEsPorDefectoTrueAndActivoTrue(
-            empresaOpt.get(), etapa);
+        return recetasPorEtapa.porDefectoActiva(empresaOpt.get(), etapa);
     }
 }
 

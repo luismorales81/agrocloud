@@ -7,9 +7,7 @@ import com.agrocloud.core.application.port.LoteParaPorcinosQuery;
 import com.agrocloud.core.inventory.application.InventoryService;
 import com.agrocloud.core.inventory.domain.InventoryOrigin;
 import com.agrocloud.core.inventory.domain.InventoryResult;
-import com.agrocloud.core.infrastructure.EmpresaRepository;
-import com.agrocloud.cultivos.domain.Cultivo;
-import com.agrocloud.cultivos.infrastructure.CultivoRepository;
+import com.agrocloud.core.application.port.ConsultaEmpresa;
 import com.agrocloud.core.inventory.domain.ComponenteInsumoCompuesto;
 import com.agrocloud.core.inventory.domain.Insumo;
 import com.agrocloud.core.inventory.domain.InsumoCompuesto;
@@ -38,13 +36,10 @@ import com.agrocloud.porcinos.infrastructure.RecriaRepository;
 import com.agrocloud.porcinos.infrastructure.RecetaAlimentacionPorEtapaRepository;
 import com.agrocloud.porcinos.infrastructure.ParametrosProductivosPorcinoRepository;
 import com.agrocloud.porcinos.infrastructure.RegistroPesoRepository;
-import com.agrocloud.core.inventory.infrastructure.ComponenteInsumoCompuestoRepository;
-import com.agrocloud.core.inventory.infrastructure.InsumoCompuestoRepository;
-import com.agrocloud.core.inventory.infrastructure.InventarioGranoRepository;
+import com.agrocloud.core.application.port.ConsultaComponentesReceta;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -98,7 +93,7 @@ public class ConsumoDiarioAutomaticoService {
     private MadreRepository madreRepository;
 
     @Autowired
-    private EmpresaRepository empresaRepository;
+    private ConsultaEmpresa consultaEmpresa;
 
     @Autowired
     private LoteParaPorcinosQuery loteParaPorcinosQuery;
@@ -107,19 +102,7 @@ public class ConsumoDiarioAutomaticoService {
     private InventoryService inventoryService;
 
     @Autowired
-    private CultivoRepository cultivoRepository;
-
-    @Autowired
-    @Qualifier("insumoCompuestoRepositoryInventario")
-        private InsumoCompuestoRepository insumoCompuestoRepository;
-
-    @Autowired
-    @Qualifier("componenteInsumoCompuestoRepositoryInventario")
-        private ComponenteInsumoCompuestoRepository componenteRepository;
-
-    @Autowired
-    @Qualifier("inventarioGranoRepositoryInventario")
-        private InventarioGranoRepository inventarioGranoRepository;
+    private ConsultaComponentesReceta consultaComponentesReceta;
 
     @Autowired
     private GestacionRepository gestacionRepository;
@@ -154,7 +137,7 @@ public class ConsumoDiarioAutomaticoService {
         LocalDate fechaAyer = LocalDate.now().minusDays(1);
         
         // Obtener todas las empresas activas
-        List<Empresa> empresas = empresaRepository.findByActivoTrue();
+        List<Empresa> empresas = consultaEmpresa.activas();
         
         for (Empresa empresa : empresas) {
             try {
@@ -709,8 +692,8 @@ public class ConsumoDiarioAutomaticoService {
         BigDecimal cantidadTotalReceta = consumo.getCantidadRecetaEfectiva();
         
         // Obtener componentes de la receta
-        List<ComponenteInsumoCompuesto> componentes = componenteRepository
-            .findByInsumoCompuesto(receta);
+        List<ComponenteInsumoCompuesto> componentes = consultaComponentesReceta
+            .deReceta(receta);
         
         if (componentes.isEmpty()) {
             logger.warn("La receta {} no tiene componentes. Consumo: {}", 
@@ -779,10 +762,10 @@ public class ConsumoDiarioAutomaticoService {
             consumo.agregarDetalle(detalle);
 
         } else if (componente.getTipoComponente() == ComponenteInsumoCompuesto.TipoComponente.GRANO_PROPIO && 
-                   componente.getCultivo() != null) {
-            Cultivo cultivo = componente.getCultivo();
+                   componente.getCultivoId() != null) {
+            Long cultivoId = componente.getCultivoId();
             Long empresaId = empresa.getId();
-            stockAnterior = inventoryService.consultarStockGrano(empresaId, cultivo.getId());
+            stockAnterior = inventoryService.consultarStockGrano(empresaId, cultivoId);
             if (stockAnterior == null) stockAnterior = BigDecimal.ZERO;
             stockPosterior = stockAnterior;
             if (stockAnterior.compareTo(cantidadRequerida) < 0) {
@@ -796,7 +779,7 @@ public class ConsumoDiarioAutomaticoService {
                 cantidadRequerida,
                 stockAnterior
             );
-            detalle.setCultivoId(cultivo.getId());
+            detalle.setCultivoId(cultivoId);
             detalle.setStockResultante(stockPosterior);
             detalle.setCantidadDescontada(BigDecimal.ZERO);
             detalle.setDeficit(deficit);

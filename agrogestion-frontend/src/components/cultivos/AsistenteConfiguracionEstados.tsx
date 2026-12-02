@@ -16,7 +16,7 @@ interface AsistenteConfiguracionEstadosProps {
 const PASOS = [
   { id: 1, titulo: 'Estados del ciclo', descripcion: 'Defina el orden fenológico u operativo del cultivo.' },
   { id: 2, titulo: 'Transiciones', descripcion: 'Conecte los estados indicando cómo puede avanzar el lote.' },
-  { id: 3, titulo: 'Tareas por estado', descripcion: 'Asigne las labores permitidas y marque las obligatorias.' },
+  { id: 3, titulo: 'Tareas por estado', descripcion: 'Asigne las labores permitidas. El hito puede avanzar el lote; la obligatoria solo avisa.' },
 ];
 
 const AsistenteConfiguracionEstados: React.FC<AsistenteConfiguracionEstadosProps> = ({
@@ -140,7 +140,7 @@ const AsistenteConfiguracionEstados: React.FC<AsistenteConfiguracionEstadosProps
                     ) : (
                       <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '13px' }}>
                         {tareas.map((t, i) => (
-                          <li key={i}>{t.nombreTarea}{t.esObligatoria === true ? ' (obligatoria)' : ''}</li>
+                          <li key={i}>{t.nombreTarea}{t.esHito === true ? ' (hito)' : ''}{t.esObligatoria === true ? ' (obligatoria, no cambia el estado)' : ''}</li>
                         ))}
                       </ul>
                     )}

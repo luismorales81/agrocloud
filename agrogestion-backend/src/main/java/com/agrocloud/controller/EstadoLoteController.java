@@ -6,6 +6,7 @@ import com.agrocloud.dto.RespuestaCambioEstado;
 import com.agrocloud.cultivos.domain.Plot;
 import com.agrocloud.core.domain.User;
 import com.agrocloud.model.enums.EstadoLote;
+import com.agrocloud.core.security.ServicioSeguridadContexto;
 import com.agrocloud.cultivos.application.EstadoLoteService;
 import com.agrocloud.cultivos.application.RecalculoEstadosLoteService;
 import com.agrocloud.dto.ResultadoRecalculoEstadosDTO;
@@ -36,6 +37,9 @@ public class EstadoLoteController {
 
     @Autowired
     private RecalculoEstadosLoteService recalculoEstadosLoteService;
+
+    @Autowired
+    private ServicioSeguridadContexto servicioSeguridadContexto;
     
     /**
      * Proponer cambio de estado de un lote
@@ -207,9 +211,8 @@ public class EstadoLoteController {
             @RequestParam(required = false) Long empresaId,
             Authentication authentication) {
         try {
-            ResultadoRecalculoEstadosDTO resultado = empresaId != null
-                ? recalculoEstadosLoteService.recalcularLotesPorEmpresa(empresaId)
-                : recalculoEstadosLoteService.recalcularTodosLosLotesActivos();
+            Long empresa = servicioSeguridadContexto.resolverEmpresaPermitida(empresaId);
+            ResultadoRecalculoEstadosDTO resultado = recalculoEstadosLoteService.recalcularLotesPorEmpresa(empresa);
             return ResponseEntity.ok(resultado);
         } catch (Exception e) {
             return ResponseEntity.badRequest().build();
@@ -225,13 +228,8 @@ public class EstadoLoteController {
             @RequestParam(required = false) Long empresaId,
             Authentication authentication) {
         try {
-            if (empresaId == null && authentication != null) {
-                User usuario = (User) authentication.getPrincipal();
-                if (usuario.getEmpresa() != null) {
-                    empresaId = usuario.getEmpresa().getId();
-                }
-            }
-            return ResponseEntity.ok(estadoLoteService.obtenerProgresoEstado(loteId, empresaId));
+            Long empresa = servicioSeguridadContexto.resolverEmpresaPermitida(empresaId);
+            return ResponseEntity.ok(estadoLoteService.obtenerProgresoEstado(loteId, empresa));
         } catch (Exception e) {
             return ResponseEntity.badRequest().build();
         }

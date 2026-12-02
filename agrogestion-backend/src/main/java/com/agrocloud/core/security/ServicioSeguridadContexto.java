@@ -13,6 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
+import java.util.Optional;
+
 /**
  * Acceso al contexto de seguridad: empresa y usuario actualmente autenticados.
  */
@@ -37,33 +39,75 @@ public class ServicioSeguridadContexto {
      */
     @Transactional(readOnly = true)
     public Long obtenerEmpresaIdActual() {
-        User usuario = requerirUsuarioActual();
-        ServletRequestAttributes atributos = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
-        if (atributos != null) {
-            HttpServletRequest solicitud = atributos.getRequest();
-            String cabeceraEmpresa = solicitud.getHeader("X-Company-Id");
-            if (cabeceraEmpresa != null && !cabeceraEmpresa.isBlank()) {
-                try {
-                    long empresaCabecera = Long.parseLong(cabeceraEmpresa.trim());
-                    if (usuario.isSuperAdmin()) {
-                        if (!empresaRepository.existsById(empresaCabecera)) {
-                            throw new IllegalStateException("La empresa del contexto no existe");
-                        }
-                        return empresaCabecera;
-                    }
-                    if (!empresaContextService.usuarioPuedeAccederAEmpresa(usuario.getId(), empresaCabecera)) {
-                        throw new IllegalStateException("El usuario no pertenece a la empresa del contexto");
-                    }
-                    return empresaCabecera;
-                } catch (NumberFormatException e) {
-                    throw new IllegalStateException("Identificador de empresa inválido en la cabecera X-Company-Id");
-                }
-            }
+        Optional<Long> empresaCabecera = idEmpresaDeCabecera();
+        if (empresaCabecera.isPresent()) {
+            return empresaCabecera.get();
         }
+        User usuario = requerirUsuarioActual();
         Empresa empresa = empresaContextService
                 .obtenerEmpresaPrincipalDelUsuario(usuario.getId())
                 .orElseThrow(() -> new IllegalStateException("El usuario no tiene una empresa asignada"));
         return empresa.getId();
+    }
+
+    /**
+     * Id de {@code X-Company-Id} cuando la cabecera viene y el usuario puede usarla.
+     * Vacío si no hay petición o no hay cabecera, también sin sesión. Una cabecera inválida se rechaza.
+     */
+    @Transactional(readOnly = true)
+    public Optional<Long> idEmpresaDeCabecera() {
+        ServletRequestAttributes atributos = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+        if (atributos == null) {
+            return Optional.empty();
+        }
+        HttpServletRequest solicitud = atributos.getRequest();
+        String cabeceraEmpresa = solicitud.getHeader("X-Company-Id");
+        if (cabeceraEmpresa == null || cabeceraEmpresa.isBlank()) {
+            return Optional.empty();
+        }
+        User usuario = requerirUsuarioActual();
+        try {
+            long empresaCabecera = Long.parseLong(cabeceraEmpresa.trim());
+            if (usuario.isSuperAdmin()) {
+                if (!empresaRepository.existsById(empresaCabecera)) {
+                    throw new IllegalStateException("La empresa del contexto no existe");
+                }
+                return Optional.of(empresaCabecera);
+            }
+            if (!empresaContextService.usuarioPuedeAccederAEmpresa(usuario.getId(), empresaCabecera)) {
+                throw new IllegalStateException("El usuario no pertenece a la empresa del contexto");
+            }
+            return Optional.of(empresaCabecera);
+        } catch (NumberFormatException e) {
+            throw new IllegalStateException("Identificador de empresa inválido en la cabecera X-Company-Id");
+        }
+    }
+
+    /**
+     * Misma empresa que {@link #obtenerEmpresaIdActual()}, ya cargada.
+     */
+    @Transactional(readOnly = true)
+    public Empresa obtenerEmpresaActual() {
+        Long empresaId = obtenerEmpresaIdActual();
+        return empresaRepository.findById(empresaId)
+                .orElseThrow(() -> new IllegalStateException("La empresa del contexto no existe"));
+    }
+
+    /**
+     * Empresa sobre la que se puede operar. Si el cliente no envía id, se usa el contexto.
+     * Un id distinto solo es válido para el superadmin y si la empresa existe.
+     */
+    @Transactional(readOnly = true)
+    public Long resolverEmpresaPermitida(Long empresaIdSolicitada) {
+        Long empresaContexto = obtenerEmpresaIdActual();
+        if (empresaIdSolicitada == null || empresaIdSolicitada.equals(empresaContexto)) {
+            return empresaContexto;
+        }
+        User usuario = requerirUsuarioActual();
+        if (usuario.isSuperAdmin() && empresaRepository.existsById(empresaIdSolicitada)) {
+            return empresaIdSolicitada;
+        }
+        throw new IllegalArgumentException("No puede operar sobre otra empresa");
     }
 
     @Transactional(readOnly = true)

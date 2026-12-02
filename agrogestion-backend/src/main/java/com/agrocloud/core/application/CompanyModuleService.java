@@ -7,7 +7,7 @@ import com.agrocloud.core.domain.Empresa;
 import com.agrocloud.core.domain.Module;
 import com.agrocloud.core.infrastructure.CompanyModuleRepository;
 import com.agrocloud.core.infrastructure.EmpresaRepository;
-import com.agrocloud.porcinos.application.InicializacionPorcinoService;
+import com.agrocloud.core.application.port.InicializacionModuloPorcinos;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,7 +36,7 @@ public class CompanyModuleService {
     private ModuleService moduleService;
 
     @Autowired(required = false)
-    private InicializacionPorcinoService inicializacionPorcinoService;
+    private InicializacionModuloPorcinos inicializacionPorcinos;
 
     public CompanyModuleDTO enableModuleForCompany(Long companyId, Long moduleId) {
         logger.info("Habilitando módulo {} para empresa {}", moduleId, companyId);
@@ -65,10 +65,10 @@ public class CompanyModuleService {
 
         if (esPrimeraVez
                 && ("pigs".equalsIgnoreCase(module.getCode()) || "PORCINOS".equalsIgnoreCase(module.getCode()))
-                && inicializacionPorcinoService != null) {
+                && inicializacionPorcinos != null) {
             try {
                 logger.info("Inicializando datos por defecto del módulo Porcinos para empresa {}", companyId);
-                inicializacionPorcinoService.inicializarDatosPorDefecto(empresa);
+                inicializacionPorcinos.inicializarDatosPorDefecto(empresa);
                 logger.info("Datos por defecto inicializados exitosamente");
             } catch (Exception e) {
                 logger.error("Error al inicializar datos por defecto del módulo Porcinos", e);

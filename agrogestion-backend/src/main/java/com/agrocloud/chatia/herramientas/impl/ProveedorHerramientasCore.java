@@ -3,9 +3,9 @@ package com.agrocloud.chatia.herramientas.impl;
 import com.agrocloud.chatia.herramientas.*;
 import com.agrocloud.core.application.CampanaContextService;
 import com.agrocloud.core.application.CompanyModuleService;
+import com.agrocloud.core.application.port.ConsultaEmpresa;
 import com.agrocloud.core.domain.Campana;
 import com.agrocloud.core.domain.Empresa;
-import com.agrocloud.core.infrastructure.EmpresaRepository;
 import com.agrocloud.dto.CompanyModuleDTO;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
@@ -18,15 +18,15 @@ import java.util.stream.Collectors;
 @Component
 public class ProveedorHerramientasCore implements ProveedorHerramientasChatIa {
 
-    private final EmpresaRepository empresaRepository;
+    private final ConsultaEmpresa consultaEmpresa;
     private final CompanyModuleService companyModuleService;
     private final CampanaContextService campanaContextService;
 
     public ProveedorHerramientasCore(
-            EmpresaRepository empresaRepository,
+            ConsultaEmpresa consultaEmpresa,
             CompanyModuleService companyModuleService,
             @Qualifier("campanaContextServiceCore") CampanaContextService campanaContextService) {
-        this.empresaRepository = empresaRepository;
+        this.consultaEmpresa = consultaEmpresa;
         this.companyModuleService = companyModuleService;
         this.campanaContextService = campanaContextService;
     }
@@ -70,7 +70,7 @@ public class ProveedorHerramientasCore implements ProveedorHerramientasChatIa {
                         "Resumen de la empresa activa del usuario.",
                         HerramientasUtil.esquemaVacio(),
                         (ctx, args) -> {
-                            Empresa empresa = empresaRepository.findById(ctx.getEmpresaId())
+                            Empresa empresa = consultaEmpresa.porId(ctx.getEmpresaId())
                                     .orElseThrow(() -> new IllegalStateException("Empresa no encontrada"));
                             return Map.of(
                                     "id", empresa.getId(),

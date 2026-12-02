@@ -1,8 +1,7 @@
 package com.agrocloud.controller;
 
-import com.agrocloud.cultivos.application.UtilCentroideCoordenadasCampo;
-import com.agrocloud.cultivos.domain.Field;
-import com.agrocloud.cultivos.infrastructure.FieldRepository;
+import com.agrocloud.core.application.ClienteHttpClima;
+import com.agrocloud.core.application.port.UbicacionCampoClima;
 import com.agrocloud.dto.WeatherCurrentDTO;
 import com.agrocloud.dto.WeatherDTO;
 import com.agrocloud.dto.WeatherForecastDTO;
@@ -10,15 +9,12 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.client.RestTemplate;
-
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
@@ -39,15 +35,17 @@ public class ControladorClimaSimple {
     private static final String URL_PRONOSTICO = "https://api.open-meteo.com/v1/forecast";
     private static final Locale ESPANOL = Locale.forLanguageTag("es");
 
-    private final FieldRepository repositorioCampos;
+    private final UbicacionCampoClima ubicacionCampo;
     private final ObjectMapper mapeadorJson;
-    private final RestTemplate clienteHttp = new RestTemplate();
+    private final ClienteHttpClima clienteHttp;
 
     public ControladorClimaSimple(
-            @Qualifier("fieldRepositoryCultivos") FieldRepository repositorioCampos,
-            ObjectMapper mapeadorJson) {
-        this.repositorioCampos = repositorioCampos;
+            UbicacionCampoClima ubicacionCampo,
+            ObjectMapper mapeadorJson,
+            ClienteHttpClima clienteHttp) {
+        this.ubicacionCampo = ubicacionCampo;
         this.mapeadorJson = mapeadorJson;
+        this.clienteHttp = clienteHttp;
     }
 
     @GetMapping("/coordinates")
@@ -66,17 +64,12 @@ public class ControladorClimaSimple {
 
     @GetMapping("/field/{campoId}")
     public ResponseEntity<WeatherDTO> climaDeCampo(@PathVariable Long campoId) {
-        Optional<Field> campo = repositorioCampos.findById(campoId);
-        if (campo.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-        Optional<double[]> punto = UtilCentroideCoordenadasCampo.calcularCentroide(
-                campo.get().getCoordenadas(), mapeadorJson);
+        Optional<UbicacionCampoClima.PuntoCampoClima> punto = ubicacionCampo.punto(campoId);
         if (punto.isEmpty()) {
             return ResponseEntity.notFound().build();
         }
-        WeatherDTO clima = obtenerClima(punto.get()[0], punto.get()[1]);
-        clima.setLocation(campo.get().getNombre());
+        WeatherDTO clima = obtenerClima(punto.get().latitud(), punto.get().longitud());
+        clima.setLocation(punto.get().nombre());
         return ResponseEntity.ok(clima);
     }
 
@@ -95,7 +88,7 @@ public class ControladorClimaSimple {
                         + "&timezone=America/Argentina/Buenos_Aires&forecast_days=7&wind_speed_unit=ms",
                 URL_PRONOSTICO, latitud, longitud);
         logger.info("Consultando clima para lat: {}, lon: {}", latitud, longitud);
-        String cuerpo = clienteHttp.getForObject(url, String.class);
+        String cuerpo = clienteHttp.obtener(url).getBody();
         try {
             JsonNode raiz = mapeadorJson.readTree(cuerpo);
             WeatherDTO clima = new WeatherDTO();

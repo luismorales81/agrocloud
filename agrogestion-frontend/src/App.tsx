@@ -271,11 +271,7 @@ const Dashboard: React.FC = () => {
           </ProtectedRouteComponent>
         );
       case 'ayuda':
-        return (
-          <ProtectedRouteComponent permission="canManageUsers">
-            <AyudaSistema />
-          </ProtectedRouteComponent>
-        );
+        return <AyudaSistema />;
       case 'dashboard':
       default:
         return <CalendarioDashboard />;
@@ -331,7 +327,7 @@ const Dashboard: React.FC = () => {
               { id: 'users', label: 'Usuarios', icon: '👥', permission: 'canManageUsers' },
               { id: 'admin-empresas', label: 'Empresas', icon: '🏢', permission: 'canManageCompanies' },
               { id: 'admin-modulos', label: 'Módulos', icon: '📦', permission: 'canManageCompanies' },
-              { id: 'ayuda', label: 'Ayuda', icon: '📚', permission: 'canManageUsers' }
+              { id: 'ayuda', label: 'Ayuda', icon: '📚' }
             ]
           }
         ]
@@ -341,7 +337,7 @@ const Dashboard: React.FC = () => {
       const adminItems = [];
       if (isAdministrador) {
         adminItems.push({ id: 'users', label: 'Usuarios', icon: '👥', permission: 'canManageUsers' });
-        adminItems.push({ id: 'ayuda', label: 'Ayuda', icon: '📚', permission: 'canManageUsers' });
+        adminItems.push({ id: 'ayuda', label: 'Ayuda', icon: '📚' });
       }
       
       const menuStructure = {

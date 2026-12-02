@@ -1,12 +1,10 @@
 package com.agrocloud.chatia.herramientas.impl;
 
 import com.agrocloud.chatia.herramientas.*;
+import com.agrocloud.core.application.port.ConsultaFeedlotChat;
 import com.agrocloud.feedlot.model.entity.FeedlotConsumo;
 import com.agrocloud.feedlot.model.entity.FeedlotLote;
 import com.agrocloud.feedlot.model.entity.FeedlotPesada;
-import com.agrocloud.feedlot.repository.FeedlotConsumoRepository;
-import com.agrocloud.feedlot.repository.FeedlotLoteRepository;
-import com.agrocloud.feedlot.repository.FeedlotPesadaRepository;
 import org.springframework.stereotype.Component;
 
 import java.util.*;
@@ -15,17 +13,10 @@ import java.util.stream.Collectors;
 @Component
 public class ProveedorHerramientasFeedlot implements ProveedorHerramientasChatIa {
 
-    private final FeedlotLoteRepository loteRepository;
-    private final FeedlotConsumoRepository consumoRepository;
-    private final FeedlotPesadaRepository pesadaRepository;
+    private final ConsultaFeedlotChat consultaFeedlotChat;
 
-    public ProveedorHerramientasFeedlot(
-            FeedlotLoteRepository loteRepository,
-            FeedlotConsumoRepository consumoRepository,
-            FeedlotPesadaRepository pesadaRepository) {
-        this.loteRepository = loteRepository;
-        this.consumoRepository = consumoRepository;
-        this.pesadaRepository = pesadaRepository;
+    public ProveedorHerramientasFeedlot(ConsultaFeedlotChat consultaFeedlotChat) {
+        this.consultaFeedlotChat = consultaFeedlotChat;
     }
 
     @Override
@@ -52,7 +43,7 @@ public class ProveedorHerramientasFeedlot implements ProveedorHerramientasChatIa
 
     private List<Map<String, Object>> listarLotes(ContextoConsultaChatIa ctx, Map<String, Object> args) {
         int limite = HerramientasUtil.resolverLimite(args);
-        return loteRepository.listarPorEmpresaIdYCampanaId(ctx.getEmpresaId(), ctx.getCampanaId()).stream()
+        return consultaFeedlotChat.lotesPorEmpresaYCampana(ctx.getEmpresaId(), ctx.getCampanaId()).stream()
                 .limit(limite)
                 .map(l -> {
                     Map<String, Object> m = new LinkedHashMap<>();
@@ -69,10 +60,10 @@ public class ProveedorHerramientasFeedlot implements ProveedorHerramientasChatIa
         FeedlotLote lote = resolverLote(ctx, args);
         List<FeedlotConsumo> consumos = new ArrayList<>();
         if (lote != null) {
-            consumos.addAll(consumoRepository.listarPorLoteIdYEmpresaId(lote.getId(), ctx.getEmpresaId()));
+            consumos.addAll(consultaFeedlotChat.consumosPorLote(lote.getId(), ctx.getEmpresaId()));
         } else {
-            for (FeedlotLote l : loteRepository.listarPorEmpresaIdYCampanaId(ctx.getEmpresaId(), ctx.getCampanaId())) {
-                consumos.addAll(consumoRepository.listarPorLoteIdYEmpresaId(l.getId(), ctx.getEmpresaId()));
+            for (FeedlotLote l : consultaFeedlotChat.lotesPorEmpresaYCampana(ctx.getEmpresaId(), ctx.getCampanaId())) {
+                consumos.addAll(consultaFeedlotChat.consumosPorLote(l.getId(), ctx.getEmpresaId()));
             }
             consumos.sort(Comparator.comparing(FeedlotConsumo::getFecha, Comparator.nullsLast(Comparator.reverseOrder())));
         }
@@ -90,10 +81,10 @@ public class ProveedorHerramientasFeedlot implements ProveedorHerramientasChatIa
         FeedlotLote lote = resolverLote(ctx, args);
         List<FeedlotPesada> pesadas = new ArrayList<>();
         if (lote != null) {
-            pesadas.addAll(pesadaRepository.listarPorLoteIdYEmpresaId(lote.getId(), ctx.getEmpresaId()));
+            pesadas.addAll(consultaFeedlotChat.pesadasPorLote(lote.getId(), ctx.getEmpresaId()));
         } else {
-            for (FeedlotLote l : loteRepository.listarPorEmpresaIdYCampanaId(ctx.getEmpresaId(), ctx.getCampanaId())) {
-                pesadas.addAll(pesadaRepository.listarPorLoteIdYEmpresaId(l.getId(), ctx.getEmpresaId()));
+            for (FeedlotLote l : consultaFeedlotChat.lotesPorEmpresaYCampana(ctx.getEmpresaId(), ctx.getCampanaId())) {
+                pesadas.addAll(consultaFeedlotChat.pesadasPorLote(l.getId(), ctx.getEmpresaId()));
             }
             pesadas.sort(Comparator.comparing(FeedlotPesada::getFecha, Comparator.nullsLast(Comparator.reverseOrder())));
         }
@@ -111,7 +102,7 @@ public class ProveedorHerramientasFeedlot implements ProveedorHerramientasChatIa
         if (nombre == null || nombre.isBlank()) {
             return null;
         }
-        return loteRepository.listarPorEmpresaIdYCampanaId(ctx.getEmpresaId(), ctx.getCampanaId()).stream()
+        return consultaFeedlotChat.lotesPorEmpresaYCampana(ctx.getEmpresaId(), ctx.getCampanaId()).stream()
                 .filter(l -> l.getNombre() != null && (l.getNombre().equalsIgnoreCase(nombre)
                         || l.getNombre().toLowerCase().contains(nombre.toLowerCase())
                         || String.valueOf(l.getId()).equals(nombre)))

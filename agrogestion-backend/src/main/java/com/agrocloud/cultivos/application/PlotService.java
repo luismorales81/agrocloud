@@ -1,5 +1,6 @@
 package com.agrocloud.cultivos.application;
 
+import com.agrocloud.cultivos.domain.Cultivo;
 import com.agrocloud.cultivos.domain.Field;
 import com.agrocloud.cultivos.domain.Plot;
 import com.agrocloud.core.domain.User;
@@ -10,8 +11,10 @@ import com.agrocloud.cultivos.infrastructure.FieldRepository;
 import com.agrocloud.cultivos.infrastructure.PlotRepository;
 import com.agrocloud.cultivos.infrastructure.LaborRepository;
 import com.agrocloud.cultivos.infrastructure.CicloCultivoRepository;
+import com.agrocloud.cultivos.infrastructure.CultivoRepository;
 import com.agrocloud.core.application.UserService;
 import com.agrocloud.core.application.EmpresaContextService;
+import com.agrocloud.core.security.ServicioSeguridadContexto;
 import com.agrocloud.config.CampanaRequestContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -45,11 +48,16 @@ public class PlotService {
     @Autowired
     private EmpresaContextService empresaContextService;
     @Autowired
+    private ServicioSeguridadContexto servicioSeguridadContexto;
+    @Autowired
     private LaborQueryService laborQueryService;
 
     @Autowired
     @Qualifier("cicloCultivoRepositoryCultivos")
     private CicloCultivoRepository cicloCultivoRepository;
+    @Autowired
+    @Qualifier("cultivoRepositoryCultivos")
+    private CultivoRepository cultivoRepository;
 
     public List<Plot> getLotesByUser(User user) {
         try {
@@ -64,15 +72,10 @@ public class PlotService {
                     if (plot.getEstadoConfigurado() != null) plot.getEstadoConfigurado().getNombre();
                 });
                 return lotes;
-            } else if (user.esAdministradorEmpresa(user.getEmpresa() != null ? user.getEmpresa().getId() : null) ||
-                    user.tieneRolEnEmpresa(RolEmpresa.JEFE_CAMPO) ||
-                    user.tieneRolEnEmpresa(RolEmpresa.OPERARIO) ||
-                    user.tieneRolEnEmpresa(RolEmpresa.CONSULTOR_EXTERNO)) {
-                Empresa empresa = user.getEmpresa() != null
-                        ? user.getEmpresa()
-                        : empresaContextService.obtenerEmpresaPrincipalDelUsuario(user.getId()).orElse(null);
-                if (empresa != null) {
-                    List<Plot> lotesPorEmpresa = plotRepository.findByCampo_Empresa_IdAndActivoTrue(empresa.getId());
+            } else if (user.veDatosDeTodaLaEmpresa(idEmpresaParaListar(user))) {
+                Long empresaId = idEmpresaParaListar(user);
+                if (empresaId != null) {
+                    List<Plot> lotesPorEmpresa = plotRepository.findByCampo_Empresa_IdAndActivoTrue(empresaId);
                     if (lotesPorEmpresa != null && !lotesPorEmpresa.isEmpty()) {
                         validarYCorregirLotes(lotesPorEmpresa);
                         lotesPorEmpresa.forEach(plot -> {
@@ -84,8 +87,8 @@ public class PlotService {
                 }
                 List<Plot> userPlots = plotRepository.findByUserIdAndActivoTrue(user.getId());
                 if (userPlots == null) userPlots = new ArrayList<>();
-                List<User> usuariosEmpresa = (empresa != null) ? userService.findAll().stream()
-                        .filter(u -> u.perteneceAEmpresa(empresa.getId()))
+                List<User> usuariosEmpresa = (empresaId != null) ? userService.findAll().stream()
+                        .filter(u -> u.perteneceAEmpresa(empresaId))
                         .collect(Collectors.toList()) : List.of(user);
                 for (User userEmpresa : usuariosEmpresa) {
                     if (userEmpresa.getId().equals(user.getId())) continue;
@@ -328,6 +331,25 @@ public class PlotService {
         plotRepository.save(lote);
         estadoLoteUpdater.recalcularEstado(loteId);
         return plotRepository.findById(loteId).orElse(lote);
+    }
+
+    public Optional<Cultivo> buscarCultivoPorNombreEnEmpresa(String nombre, Long empresaId) {
+        return cultivoRepository.findByNombreContaining(nombre).stream()
+                .filter(cultivo -> cultivo.getEmpresa() != null && cultivo.getEmpresa().getId().equals(empresaId))
+                .findFirst();
+    }
+
+    private Long idEmpresaParaListar(User user) {
+        Optional<Long> cabecera = servicioSeguridadContexto.idEmpresaDeCabecera();
+        if (cabecera.isPresent()) {
+            return cabecera.get();
+        }
+        if (user.getEmpresa() != null) {
+            return user.getEmpresa().getId();
+        }
+        return empresaContextService.obtenerEmpresaPrincipalDelUsuario(user.getId())
+                .map(Empresa::getId)
+                .orElse(null);
     }
 
     private void validarYCorregirLotes(List<Plot> lotes) {

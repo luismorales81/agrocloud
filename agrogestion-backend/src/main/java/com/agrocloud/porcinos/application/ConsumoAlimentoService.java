@@ -10,7 +10,6 @@ import com.agrocloud.porcinos.domain.ConsumoAlimento;
 import com.agrocloud.porcinos.domain.StockAlimento;
 import com.agrocloud.porcinos.infrastructure.ConsumoAlimentoRepository;
 import com.agrocloud.porcinos.infrastructure.StockAlimentoRepository;
-import com.agrocloud.core.inventory.infrastructure.InventarioGranoRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

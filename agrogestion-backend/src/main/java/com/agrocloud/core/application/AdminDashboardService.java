@@ -5,12 +5,8 @@ import com.agrocloud.core.domain.EstadoUsuario;
 import com.agrocloud.core.infrastructure.UserRepository;
 import com.agrocloud.core.infrastructure.EgresoRepository;
 import com.agrocloud.core.infrastructure.IngresoRepository;
-import com.agrocloud.core.inventory.infrastructure.InsumoRepository;
-import com.agrocloud.cultivos.infrastructure.LaborRepository;
-import com.agrocloud.cultivos.infrastructure.MaquinariaRepository;
-import com.agrocloud.cultivos.infrastructure.FieldRepository;
-import com.agrocloud.cultivos.infrastructure.PlotRepository;
-import com.agrocloud.cultivos.infrastructure.CultivoRepository;
+import com.agrocloud.core.application.port.ConsultaConteosCultivos;
+import com.agrocloud.core.application.port.ConsultaInsumo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.domain.Page;
@@ -34,28 +30,10 @@ public class AdminDashboardService {
     private UserRepository userRepository;
 
     @Autowired
-    @Qualifier("fieldRepositoryCultivos")
-    private FieldRepository fieldRepository;
+    private ConsultaConteosCultivos consultaConteosCultivos;
 
     @Autowired
-    @Qualifier("plotRepositoryCultivos")
-    private PlotRepository plotRepository;
-
-    @Autowired
-    @Qualifier("cultivoRepositoryCultivos")
-    private CultivoRepository cultivoRepository;
-
-    @Autowired
-    @Qualifier("insumoRepositoryInventario")
-    private InsumoRepository insumoRepository;
-
-    @Autowired
-    @Qualifier("maquinariaRepositoryCultivos")
-    private MaquinariaRepository maquinariaRepository;
-
-    @Autowired
-    @Qualifier("laborRepositoryCultivos")
-    private LaborRepository laborRepository;
+    private ConsultaInsumo consultaInsumo;
 
     @Autowired
     @Qualifier("ingresoRepositoryCore")
@@ -79,12 +57,12 @@ public class AdminDashboardService {
             long usuariosSuspendidos = userRepository.countByEstado(EstadoUsuario.SUSPENDIDO);
             
             // Estadísticas del sistema
-            long totalCampos = fieldRepository.count();
-            long totalLotes = plotRepository.count();
-            long totalCultivos = cultivoRepository.count();
-            long totalInsumos = insumoRepository.count();
-            long totalMaquinaria = maquinariaRepository.count();
-            long totalLabores = laborRepository.count();
+            long totalCampos = consultaConteosCultivos.contarCamposTotales();
+            long totalLotes = consultaConteosCultivos.contarLotesTotales();
+            long totalCultivos = consultaConteosCultivos.contarCultivosTotales();
+            long totalInsumos = consultaInsumo.contarTodos();
+            long totalMaquinaria = consultaConteosCultivos.contarMaquinariaTotal();
+            long totalLabores = consultaConteosCultivos.contarLaboresTotales();
             
             // Balance general del sistema
             BigDecimal totalIngresos = BigDecimal.ZERO;
@@ -278,7 +256,7 @@ public class AdminDashboardService {
             actividadReciente.add(actividad1);
             
             // Si hay insumos, agregar actividad de insumo
-            if (insumoRepository.count() > 0) {
+            if (consultaInsumo.contarTodos() > 0) {
                 Map<String, Object> actividad2 = new HashMap<>();
                 actividad2.put("tipo", "CREATE");
                 actividad2.put("descripcion", "Nuevo insumo agregado al sistema");
@@ -288,7 +266,7 @@ public class AdminDashboardService {
             }
             
             // Si hay labores, agregar actividad de labor
-            if (laborRepository.count() > 0) {
+            if (consultaConteosCultivos.contarLaboresTotales() > 0) {
                 Map<String, Object> actividad3 = new HashMap<>();
                 actividad3.put("tipo", "UPDATE");
                 actividad3.put("descripcion", "Labor completada en el sistema");
@@ -364,7 +342,7 @@ public class AdminDashboardService {
             logsAuditoria.add(log1);
             
             // Creación de insumo si existe
-            if (insumoRepository.count() > 0) {
+            if (consultaInsumo.contarTodos() > 0) {
                 Map<String, Object> log2 = new HashMap<>();
                 log2.put("fechaHora", LocalDateTime.now().minusMinutes(30));
                 log2.put("usuario", "tecnico@agrocloud.com");
@@ -386,7 +364,7 @@ public class AdminDashboardService {
             logsAuditoria.add(log3);
             
             // Actualización de labor si existe
-            if (laborRepository.count() > 0) {
+            if (consultaConteosCultivos.contarLaboresTotales() > 0) {
                 Map<String, Object> log4 = new HashMap<>();
                 log4.put("fechaHora", LocalDateTime.now().minusMinutes(20));
                 log4.put("usuario", "productor@agrocloud.com");
@@ -439,12 +417,12 @@ public class AdminDashboardService {
         try {
             // Datos reales del sistema para los reportes
             long totalUsuarios = userRepository.count();
-            long totalCampos = fieldRepository.count();
-            long totalLotes = plotRepository.count();
-            long totalCultivos = cultivoRepository.count();
-            long totalInsumos = insumoRepository.count();
-            long totalMaquinaria = maquinariaRepository.count();
-            long totalLabores = laborRepository.count();
+            long totalCampos = consultaConteosCultivos.contarCamposTotales();
+            long totalLotes = consultaConteosCultivos.contarLotesTotales();
+            long totalCultivos = consultaConteosCultivos.contarCultivosTotales();
+            long totalInsumos = consultaInsumo.contarTodos();
+            long totalMaquinaria = consultaConteosCultivos.contarMaquinariaTotal();
+            long totalLabores = consultaConteosCultivos.contarLaboresTotales();
             
             // Balance financiero real
             BigDecimal totalIngresos = BigDecimal.ZERO;

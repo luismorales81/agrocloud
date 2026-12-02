@@ -2,7 +2,6 @@ package com.agrocloud.controller;
 
 import com.agrocloud.core.domain.Egreso;
 import com.agrocloud.core.infrastructure.EgresoRepository;
-import com.agrocloud.core.inventory.infrastructure.InsumoRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.ResponseEntity;
@@ -18,10 +17,6 @@ public class PublicEgresoController {
     @Autowired
     @Qualifier("egresoRepositoryCore")
         private EgresoRepository egresoRepository;
-
-    @Autowired
-    @Qualifier("insumoRepositoryInventario")
-        private InsumoRepository insumoRepository;
 
     /**
      * Obtiene todos los egresos (público).

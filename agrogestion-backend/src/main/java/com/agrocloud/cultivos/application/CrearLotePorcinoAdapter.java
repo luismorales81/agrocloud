@@ -1,10 +1,10 @@
 package com.agrocloud.cultivos.application;
 
+import com.agrocloud.core.application.port.ConsultaEmpresa;
+import com.agrocloud.core.application.port.ConsultaUsuario;
 import com.agrocloud.core.application.port.CrearLotePorcinoPort;
 import com.agrocloud.core.domain.Empresa;
 import com.agrocloud.core.domain.User;
-import com.agrocloud.core.infrastructure.EmpresaRepository;
-import com.agrocloud.core.infrastructure.UserRepository;
 import com.agrocloud.cultivos.domain.Field;
 import com.agrocloud.cultivos.domain.Plot;
 import com.agrocloud.cultivos.infrastructure.FieldRepository;
@@ -30,10 +30,10 @@ public class CrearLotePorcinoAdapter implements CrearLotePorcinoPort {
     private FieldRepository fieldRepository;
 
     @Autowired
-    private UserRepository userRepository;
+    private ConsultaUsuario consultaUsuario;
 
     @Autowired
-    private EmpresaRepository empresaRepository;
+    private ConsultaEmpresa consultaEmpresa;
 
     @Autowired
     @Lazy
@@ -41,9 +41,9 @@ public class CrearLotePorcinoAdapter implements CrearLotePorcinoPort {
 
     @Override
     public Long crearOObtenerLotePorcino(Long empresaId, Long userId, String nombreSugerido) {
-        User user = userRepository.findById(userId)
+        User user = consultaUsuario.porId(userId)
                 .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado"));
-        Empresa empresa = empresaRepository.findById(empresaId)
+        Empresa empresa = consultaEmpresa.porId(empresaId)
                 .orElseThrow(() -> new IllegalArgumentException("Empresa no encontrada"));
 
         List<Plot> lotesUsuario = plotRepository.findByUserIdAndActivoTrue(user.getId());

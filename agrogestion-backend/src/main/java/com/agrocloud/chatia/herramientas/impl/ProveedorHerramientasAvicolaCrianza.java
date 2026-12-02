@@ -4,10 +4,8 @@ import com.agrocloud.avicola.crianza.model.entity.AvicolaLote;
 import com.agrocloud.avicola.crianza.model.entity.AvicolaMuerte;
 import com.agrocloud.avicola.crianza.model.entity.AvicolaPesada;
 import com.agrocloud.avicola.crianza.model.enums.AvicolaModuloOrigen;
-import com.agrocloud.avicola.crianza.repository.AvicolaLoteRepository;
-import com.agrocloud.avicola.crianza.repository.AvicolaMuerteRepository;
-import com.agrocloud.avicola.crianza.repository.AvicolaPesadaRepository;
 import com.agrocloud.chatia.herramientas.*;
+import com.agrocloud.core.application.port.ConsultaCrianzaChat;
 import org.springframework.stereotype.Component;
 
 import java.util.*;
@@ -16,17 +14,10 @@ import java.util.stream.Collectors;
 @Component
 public class ProveedorHerramientasAvicolaCrianza implements ProveedorHerramientasChatIa {
 
-    private final AvicolaLoteRepository loteRepository;
-    private final AvicolaMuerteRepository muerteRepository;
-    private final AvicolaPesadaRepository pesadaRepository;
+    private final ConsultaCrianzaChat consultaCrianzaChat;
 
-    public ProveedorHerramientasAvicolaCrianza(
-            AvicolaLoteRepository loteRepository,
-            AvicolaMuerteRepository muerteRepository,
-            AvicolaPesadaRepository pesadaRepository) {
-        this.loteRepository = loteRepository;
-        this.muerteRepository = muerteRepository;
-        this.pesadaRepository = pesadaRepository;
+    public ProveedorHerramientasAvicolaCrianza(ConsultaCrianzaChat consultaCrianzaChat) {
+        this.consultaCrianzaChat = consultaCrianzaChat;
     }
 
     @Override
@@ -53,7 +44,7 @@ public class ProveedorHerramientasAvicolaCrianza implements ProveedorHerramienta
 
     private List<Map<String, Object>> listarLotes(ContextoConsultaChatIa ctx, Map<String, Object> args) {
         int limite = HerramientasUtil.resolverLimite(args);
-        return loteRepository.listarPorEmpresaIdYModulo(ctx.getEmpresaId(), AvicolaModuloOrigen.AVICOLA_CRIANZA).stream()
+        return consultaCrianzaChat.lotesPorEmpresaYModulo(ctx.getEmpresaId(), AvicolaModuloOrigen.AVICOLA_CRIANZA).stream()
                 .limit(limite)
                 .map(this::mapaLote)
                 .collect(Collectors.toList());
@@ -64,10 +55,10 @@ public class ProveedorHerramientasAvicolaCrianza implements ProveedorHerramienta
         AvicolaLote lote = resolverLote(ctx, args);
         List<AvicolaMuerte> muertes = new ArrayList<>();
         if (lote != null) {
-            muertes.addAll(muerteRepository.listarPorLoteIdYEmpresaId(lote.getId(), ctx.getEmpresaId()));
+            muertes.addAll(consultaCrianzaChat.muertesPorLote(lote.getId(), ctx.getEmpresaId()));
         } else {
-            for (AvicolaLote l : loteRepository.listarPorEmpresaIdYModulo(ctx.getEmpresaId(), AvicolaModuloOrigen.AVICOLA_CRIANZA)) {
-                muertes.addAll(muerteRepository.listarPorLoteIdYEmpresaId(l.getId(), ctx.getEmpresaId()));
+            for (AvicolaLote l : consultaCrianzaChat.lotesPorEmpresaYModulo(ctx.getEmpresaId(), AvicolaModuloOrigen.AVICOLA_CRIANZA)) {
+                muertes.addAll(consultaCrianzaChat.muertesPorLote(l.getId(), ctx.getEmpresaId()));
             }
             muertes.sort(Comparator.comparing(AvicolaMuerte::getFecha, Comparator.nullsLast(Comparator.reverseOrder())));
         }
@@ -85,10 +76,10 @@ public class ProveedorHerramientasAvicolaCrianza implements ProveedorHerramienta
         AvicolaLote lote = resolverLote(ctx, args);
         List<AvicolaPesada> pesadas = new ArrayList<>();
         if (lote != null) {
-            pesadas.addAll(pesadaRepository.listarPorLoteIdYEmpresaId(lote.getId(), ctx.getEmpresaId()));
+            pesadas.addAll(consultaCrianzaChat.pesadasPorLote(lote.getId(), ctx.getEmpresaId()));
         } else {
-            for (AvicolaLote l : loteRepository.listarPorEmpresaIdYModulo(ctx.getEmpresaId(), AvicolaModuloOrigen.AVICOLA_CRIANZA)) {
-                pesadas.addAll(pesadaRepository.listarPorLoteIdYEmpresaId(l.getId(), ctx.getEmpresaId()));
+            for (AvicolaLote l : consultaCrianzaChat.lotesPorEmpresaYModulo(ctx.getEmpresaId(), AvicolaModuloOrigen.AVICOLA_CRIANZA)) {
+                pesadas.addAll(consultaCrianzaChat.pesadasPorLote(l.getId(), ctx.getEmpresaId()));
             }
             pesadas.sort(Comparator.comparing(AvicolaPesada::getFecha, Comparator.nullsLast(Comparator.reverseOrder())));
         }
@@ -106,7 +97,7 @@ public class ProveedorHerramientasAvicolaCrianza implements ProveedorHerramienta
         if (nombre == null || nombre.isBlank()) {
             return null;
         }
-        return loteRepository.listarPorEmpresaIdYModulo(ctx.getEmpresaId(), AvicolaModuloOrigen.AVICOLA_CRIANZA).stream()
+        return consultaCrianzaChat.lotesPorEmpresaYModulo(ctx.getEmpresaId(), AvicolaModuloOrigen.AVICOLA_CRIANZA).stream()
                 .filter(l -> l.getNombre() != null && (l.getNombre().equalsIgnoreCase(nombre)
                         || l.getNombre().toLowerCase().contains(nombre.toLowerCase())
                         || String.valueOf(l.getId()).equals(nombre)))

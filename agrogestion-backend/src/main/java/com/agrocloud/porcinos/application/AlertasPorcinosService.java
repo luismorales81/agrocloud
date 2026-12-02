@@ -4,7 +4,7 @@ import com.agrocloud.core.domain.Recordatorio;
 import com.agrocloud.core.domain.Empresa;
 
 import com.agrocloud.core.application.EmpresaContextService;
-import com.agrocloud.core.infrastructure.RecordatorioRepository;
+import com.agrocloud.core.application.port.RegistroRecordatorio;
 
 import com.agrocloud.porcinos.domain.Destete;
 import com.agrocloud.porcinos.domain.Gestacion;
@@ -58,7 +58,7 @@ public class AlertasPorcinosService {
     private EmpresaContextService empresaContextService;
 
     @Autowired
-    private RecordatorioRepository recordatorioRepository;
+    private RegistroRecordatorio registroRecordatorio;
 
     /**
      * Obtener todos los eventos del calendario de porcinos para un rango de fechas
@@ -171,8 +171,7 @@ public class AlertasPorcinosService {
 
         int diasLactancia = parametros.getDiasLactancia() != null ? parametros.getDiasLactancia() : 21;
 
-        List<Recordatorio> recordatoriosDestetes = recordatorioRepository
-            .findRecordatoriosPorcinosPorRango(fechaInicio, fechaFin);
+        List<Recordatorio> recordatoriosDestetes = registroRecordatorio.porcinosPorRango(fechaInicio, fechaFin);
         Set<Long> partosConRecordatorio = new HashSet<>();
         for (Recordatorio r : recordatoriosDestetes) {
             if (r.getPartoId() != null &&
@@ -293,8 +292,7 @@ public class AlertasPorcinosService {
             LocalDate fechaInicio, LocalDate fechaFin, Set<String> destetesCalculados) {
         List<Map<String, Object>> eventos = new ArrayList<>();
 
-        List<Recordatorio> recordatorios = recordatorioRepository
-            .findRecordatoriosPorcinosPorRango(fechaInicio, fechaFin);
+        List<Recordatorio> recordatorios = registroRecordatorio.porcinosPorRango(fechaInicio, fechaFin);
 
         Set<String> recordatoriosIncluidos = new HashSet<>();
 

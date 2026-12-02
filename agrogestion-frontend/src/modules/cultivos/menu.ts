@@ -92,7 +92,6 @@ export const cultivosMenu: MenuItem[] = [
     nombre: 'Ayuda',
     icono: 'Book',
     ruta: '/cultivos/ayuda',
-    permisos: ['canManageUsers'],
   },
 ];
 

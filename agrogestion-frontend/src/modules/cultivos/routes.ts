@@ -41,5 +41,5 @@ export const cultivosRoutes: ModuleRoute[] = [
   ruta('/cultivos/inventario', 'Inventario Granos', InventarioGranosManagement, ['canViewInventario']),
   ruta('/cultivos/configuracion', 'Configuración', ConfiguracionUnificadaScreen, ['canManageUsers']),
   ruta('/cultivos/configuracion/campanas', 'Períodos de gestión', RedireccionConfiguracionPeriodos, ['canManageUsers']),
-  ruta('/cultivos/ayuda', 'Ayuda', AyudaSistema, ['canManageUsers']),
+  ruta('/cultivos/ayuda', 'Ayuda', AyudaSistema),
 ];

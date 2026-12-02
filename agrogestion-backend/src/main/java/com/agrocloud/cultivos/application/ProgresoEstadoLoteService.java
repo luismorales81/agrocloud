@@ -151,13 +151,15 @@ public class ProgresoEstadoLoteService {
         if (actualConfig != null) {
             List<TareaPorEstadoConfig> tareasConfig = configuracionEstadosService
                 .obtenerTareasPorEstado(actualConfig.getId(), empresaId);
+            final LocalDate fechaSiembraCiclo = lote.getFechaSiembra();
             for (TareaPorEstadoConfig tarea : tareasConfig) {
                 ProgresoEstadoLoteDTO.TareaProgresoDTO tp = new ProgresoEstadoLoteDTO.TareaProgresoDTO();
                 tp.setTipoLabor(tarea.getTipoLabor());
                 tp.setNombreTarea(tarea.getNombreTarea());
                 tp.setEsObligatoria(Boolean.TRUE.equals(tarea.getEsObligatoria()));
+                tp.setEsHito(Boolean.TRUE.equals(tarea.getEsHito()));
                 tp.setCompletada(completadas.stream().anyMatch(l ->
-                    l.getTipoLabor() != null && l.getTipoLabor().name().equalsIgnoreCase(tarea.getTipoLabor())));
+                    ResolutorAvanceEstado.laborCumpleTarea(l, tarea.getTipoLabor(), fechaSiembraCiclo)));
                 dto.getTareas().add(tp);
             }
         }
@@ -189,21 +191,25 @@ public class ProgresoEstadoLoteService {
             partes.add("Este estado se actualiza al registrar siembra o cosecha (no se cambia manualmente).");
         }
 
-        List<ProgresoEstadoLoteDTO.TareaProgresoDTO> pendientesObligatorias = dto.getTareas().stream()
-            .filter(t -> t.isEsObligatoria() && !t.isCompletada())
+        List<ProgresoEstadoLoteDTO.TareaProgresoDTO> hitosPendientes = dto.getTareas().stream()
+            .filter(t -> t.isEsHito() && !t.isCompletada())
             .toList();
-        List<ProgresoEstadoLoteDTO.TareaProgresoDTO> pendientesTodas = dto.getTareas().stream()
-            .filter(t -> !t.isCompletada())
+        List<ProgresoEstadoLoteDTO.TareaProgresoDTO> obligatoriasPendientes = dto.getTareas().stream()
+            .filter(t -> t.isEsObligatoria() && !t.isEsHito() && !t.isCompletada())
             .toList();
 
-        if (!pendientesObligatorias.isEmpty()) {
-            partes.add("Para avanzar, complete: " + pendientesObligatorias.stream()
+        if (!hitosPendientes.isEmpty()) {
+            partes.add("Para pasar al próximo estado, complete el hito: " + hitosPendientes.stream()
                 .map(ProgresoEstadoLoteDTO.TareaProgresoDTO::getNombreTarea)
                 .reduce((a, b) -> a + ", " + b).orElse(""));
-        } else if (!pendientesTodas.isEmpty() && dto.getTareas().stream().noneMatch(ProgresoEstadoLoteDTO.TareaProgresoDTO::isEsObligatoria)) {
-            partes.add("Complete las tareas del estado: " + pendientesTodas.stream()
+        }
+        if (!obligatoriasPendientes.isEmpty()) {
+            partes.add("Falta registrar, sin cambiar el estado: " + obligatoriasPendientes.stream()
                 .map(ProgresoEstadoLoteDTO.TareaProgresoDTO::getNombreTarea)
                 .reduce((a, b) -> a + ", " + b).orElse(""));
+        }
+        if (dto.getTareas().stream().noneMatch(ProgresoEstadoLoteDTO.TareaProgresoDTO::isEsHito)) {
+            partes.add("Ninguna tarea de este estado es hito. Completar riego, fertilización o monitoreo no mueve el lote.");
         }
 
         if (dto.getDiasParaProximoEstado() != null && dto.getDiasParaProximoEstado() > 0) {

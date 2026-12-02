@@ -19,9 +19,8 @@ import com.agrocloud.exception.ResourceConflictException;
 import com.agrocloud.model.enums.ModuloSistema;
 import com.agrocloud.core.inventory.domain.InventoryOrigin;
 import com.agrocloud.core.inventory.domain.InventoryResult;
+import com.agrocloud.core.application.port.ConsultaInsumo;
 import com.agrocloud.core.inventory.domain.Insumo;
-import com.agrocloud.core.inventory.infrastructure.InsumoRepository;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,7 +39,7 @@ public class ServicioAvicolaHuevosOperaciones {
     private final AvicolaHuevoConsumoRepository consumoRepository;
     private final AvicolaHuevoEventoSanitarioRepository eventoSanitarioRepository;
     private final InventoryService inventoryService;
-    private final InsumoRepository insumoRepository;
+    private final ConsultaInsumo consultaInsumo;
     private final AvicolaHuevoVentaRepository ventaRepository;
     private final ServicioLibroEmpresa libroEmpresa;
 
@@ -50,7 +49,7 @@ public class ServicioAvicolaHuevosOperaciones {
             AvicolaHuevoConsumoRepository consumoRepository,
             AvicolaHuevoEventoSanitarioRepository eventoSanitarioRepository,
             InventoryService inventoryService,
-            @Qualifier("insumoRepositoryInventario") InsumoRepository insumoRepository,
+            ConsultaInsumo consultaInsumo,
             AvicolaHuevoVentaRepository ventaRepository,
             ServicioLibroEmpresa libroEmpresa) {
         this.servicioLote = servicioLote;
@@ -58,7 +57,7 @@ public class ServicioAvicolaHuevosOperaciones {
         this.consumoRepository = consumoRepository;
         this.eventoSanitarioRepository = eventoSanitarioRepository;
         this.inventoryService = inventoryService;
-        this.insumoRepository = insumoRepository;
+        this.consultaInsumo = consultaInsumo;
         this.ventaRepository = ventaRepository;
         this.libroEmpresa = libroEmpresa;
     }
@@ -313,7 +312,7 @@ public class ServicioAvicolaHuevosOperaciones {
         dto.setObservaciones(c.getObservaciones());
         dto.setCreatedAt(c.getCreatedAt());
         if (c.getInsumoId() != null) {
-            insumoRepository.findById(c.getInsumoId()).map(Insumo::getNombre).ifPresent(dto::setInsumoNombre);
+            consultaInsumo.porId(c.getInsumoId()).map(Insumo::getNombre).ifPresent(dto::setInsumoNombre);
         }
         return dto;
     }
@@ -415,7 +414,7 @@ public class ServicioAvicolaHuevosOperaciones {
         dto.setObservaciones(e.getObservaciones());
         dto.setCreatedAt(e.getCreatedAt());
         if (e.getInsumoId() != null) {
-            insumoRepository.findById(e.getInsumoId()).map(Insumo::getNombre).ifPresent(dto::setInsumoNombre);
+            consultaInsumo.porId(e.getInsumoId()).map(Insumo::getNombre).ifPresent(dto::setInsumoNombre);
         }
         return dto;
     }

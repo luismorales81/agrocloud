@@ -302,6 +302,51 @@ public class RecriaService {
         return Optional.empty();
     }
 
+    @Transactional
+    public Optional<Recria> actualizarDatos(Long id, Recria datos, User user) {
+        Optional<Recria> existente = obtenerRecriaPorId(id, user);
+        if (existente.isEmpty()) {
+            return Optional.empty();
+        }
+        Recria recria = existente.get();
+        if (datos.getPesoPromedio() != null) {
+            recria.setPesoPromedio(datos.getPesoPromedio());
+        }
+        if (datos.getPesoIndividual() != null) {
+            recria.setPesoIndividual(datos.getPesoIndividual());
+        }
+        if (datos.getEtapa() != null) {
+            recria.setEtapa(datos.getEtapa());
+        }
+        if (datos.getObservaciones() != null) {
+            recria.setObservaciones(datos.getObservaciones());
+        }
+        return Optional.of(recriaRepository.save(recria));
+    }
+
+    @Transactional
+    public boolean desactivar(Long id, User user) {
+        Optional<Recria> existente = obtenerRecriaPorId(id, user);
+        if (existente.isEmpty()) {
+            return false;
+        }
+        Recria recria = existente.get();
+        recria.setActivo(false);
+        recriaRepository.save(recria);
+        return true;
+    }
+
+    @Transactional
+    public Recria cerrarRecria(Long recriaId, LocalDate fechaSalida, Recria.DestinoRecria destino,
+                                String observaciones, User user) {
+        Recria recria = cerrarRecria(recriaId, fechaSalida, destino, user);
+        if (observaciones != null) {
+            recria.setObservaciones(observaciones);
+            return recriaRepository.save(recria);
+        }
+        return recria;
+    }
+
     /**
      * Poblar información adicional de la recría (lote, madre)
      */

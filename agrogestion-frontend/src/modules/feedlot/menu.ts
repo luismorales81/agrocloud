@@ -74,4 +74,10 @@ export const feedlotMenu: MenuItem[] = [
     icono: 'CalendarDays',
     ruta: '/feedlot/configuracion/periodos',
   },
+  {
+    id: 'ayuda',
+    nombre: 'Ayuda',
+    icono: 'Book',
+    ruta: '/feedlot/ayuda',
+  },
 ];

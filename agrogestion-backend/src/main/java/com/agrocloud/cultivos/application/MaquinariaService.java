@@ -5,6 +5,7 @@ import com.agrocloud.cultivos.domain.Maquinaria;
 import com.agrocloud.core.domain.User;
 import com.agrocloud.model.enums.RolEmpresa;
 import com.agrocloud.cultivos.infrastructure.MaquinariaRepository;
+import com.agrocloud.core.security.ServicioSeguridadContexto;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +19,9 @@ public class MaquinariaService {
 
     @Autowired
     private MaquinariaRepository maquinariaRepository;
+
+    @Autowired
+    private ServicioSeguridadContexto servicioSeguridadContexto;
 
 
     // Obtener todas las maquinarias (para administración global)
@@ -91,7 +95,7 @@ public class MaquinariaService {
     // Crear nueva maquinaria
     public Maquinaria createMaquinaria(Maquinaria maquinaria, User user) {
         maquinaria.setUser(user);
-        maquinaria.setEmpresa(user.getEmpresa());
+        maquinaria.setEmpresa(empresaDeAlta(user));
         return maquinariaRepository.save(maquinaria);
     }
 
@@ -189,6 +193,14 @@ public class MaquinariaService {
                 .count();
         
         return new MaquinariaStats(total, activas, operativas);
+    }
+
+    private Empresa empresaDeAlta(User user) {
+        try {
+            return servicioSeguridadContexto.obtenerEmpresaActual();
+        } catch (RuntimeException ex) {
+            return user.getEmpresa();
+        }
     }
 
     // Clase interna para estadísticas

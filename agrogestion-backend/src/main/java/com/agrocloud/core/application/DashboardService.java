@@ -2,18 +2,12 @@ package com.agrocloud.core.application;
 
 import com.agrocloud.core.domain.User;
 import com.agrocloud.core.domain.Empresa;
-import com.agrocloud.cultivos.domain.Field;
+import com.agrocloud.core.application.port.ConsultaConteosCultivos;
+import com.agrocloud.core.application.port.ConsultaInsumo;
 import com.agrocloud.core.inventory.domain.Insumo;
 import com.agrocloud.core.domain.UsuarioEmpresa;
-import com.agrocloud.core.inventory.infrastructure.InsumoRepository;
-import com.agrocloud.cultivos.infrastructure.FieldRepository;
-import com.agrocloud.cultivos.infrastructure.PlotRepository;
-import com.agrocloud.cultivos.infrastructure.MaquinariaRepository;
-import com.agrocloud.cultivos.infrastructure.LaborRepository;
 import com.agrocloud.core.infrastructure.IngresoRepository;
 import com.agrocloud.core.infrastructure.EgresoRepository;
-import com.agrocloud.cultivos.infrastructure.CultivoRepository;
-import com.agrocloud.cultivos.infrastructure.HistorialCosechaRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
@@ -22,7 +16,6 @@ import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 /**
  * Servicio para obtener estadísticas del dashboard
@@ -31,24 +24,10 @@ import java.util.stream.Collectors;
 public class DashboardService {
 
     @Autowired
-    @Qualifier("insumoRepositoryInventario")
-    private InsumoRepository insumoRepository;
+    private ConsultaInsumo consultaInsumo;
 
     @Autowired
-    @Qualifier("fieldRepositoryCultivos")
-    private FieldRepository fieldRepository;
-
-    @Autowired
-    @Qualifier("plotRepositoryCultivos")
-    private PlotRepository plotRepository;
-
-    @Autowired
-    @Qualifier("maquinariaRepositoryCultivos")
-    private MaquinariaRepository maquinariaRepository;
-
-    @Autowired
-    @Qualifier("laborRepositoryCultivos")
-    private LaborRepository laborRepository;
+    private ConsultaConteosCultivos consultaConteosCultivos;
 
     @Autowired
     @Qualifier("ingresoRepositoryCore")
@@ -65,17 +44,6 @@ public class DashboardService {
     @Autowired
     @Qualifier("userRepositoryCore")
     private com.agrocloud.core.infrastructure.UserRepository userRepository;
-
-    @Autowired
-    @Qualifier("cultivoRepositoryCultivos")
-    private CultivoRepository cultivoRepository;
-
-    // @Autowired
-    // private CosechaRepository cosechaRepository;  // DEPRECADO - Usar historialCosechaRepository
-    
-    @Autowired
-    @Qualifier("historialCosechaRepositoryCultivos")
-    private HistorialCosechaRepository historialCosechaRepository;
 
     /**
      * Obtener estadísticas del dashboard para un usuario específico
@@ -99,15 +67,15 @@ public class DashboardService {
         }
         
         // Obtener estadísticas del usuario actual
-        long camposUsuario = fieldRepository.countByUserId(userId);
-        long lotesUsuario = plotRepository.countByUserIdAndActivoTrue(userId);
-        long cultivosUsuario = cultivoRepository.countByUsuarioId(userId);
-        long insumosUsuario = insumoRepository.countByUserId(userId);
-        long maquinariaUsuario = maquinariaRepository.countByUserId(userId);
-        long laboresUsuario = laborRepository.countByUsuarioId(userId);
+        long camposUsuario = consultaConteosCultivos.contarCampos(userId);
+        long lotesUsuario = consultaConteosCultivos.contarLotesActivos(userId);
+        long cultivosUsuario = consultaConteosCultivos.contarCultivos(userId);
+        long insumosUsuario = consultaInsumo.contarPorUsuario(userId);
+        long maquinariaUsuario = consultaConteosCultivos.contarMaquinaria(userId);
+        long laboresUsuario = consultaConteosCultivos.contarLabores(userId);
         long ingresosUsuario = ingresoRepository.countByUserId(userId);
         long egresosUsuario = egresoRepository.countByUserId(userId);
-        long cosechasUsuario = historialCosechaRepository.countByUsuarioId(userId);
+        long cosechasUsuario = consultaConteosCultivos.contarCosechas(userId);
         
         System.out.println("📊 [DashboardService] Estadísticas del usuario:");
         System.out.println("  - Campos: " + camposUsuario);
@@ -147,15 +115,15 @@ public class DashboardService {
         if (usuariosDependientes != null && !usuariosDependientes.isEmpty()) {
             System.out.println("👥 [DashboardService] Usuarios dependientes encontrados: " + usuariosDependientes.size());
             for (User dependiente : usuariosDependientes) {
-                camposDependientes += fieldRepository.countByUserId(dependiente.getId());
-                lotesDependientes += plotRepository.countByUserIdAndActivoTrue(dependiente.getId());
-                cultivosDependientes += cultivoRepository.countByUsuarioId(dependiente.getId());
-                insumosDependientes += insumoRepository.countByUserId(dependiente.getId());
-                maquinariaDependientes += maquinariaRepository.countByUserId(dependiente.getId());
-                laboresDependientes += laborRepository.countByUsuarioId(dependiente.getId());
+                camposDependientes += consultaConteosCultivos.contarCampos(dependiente.getId());
+                lotesDependientes += consultaConteosCultivos.contarLotesActivos(dependiente.getId());
+                cultivosDependientes += consultaConteosCultivos.contarCultivos(dependiente.getId());
+                insumosDependientes += consultaInsumo.contarPorUsuario(dependiente.getId());
+                maquinariaDependientes += consultaConteosCultivos.contarMaquinaria(dependiente.getId());
+                laboresDependientes += consultaConteosCultivos.contarLabores(dependiente.getId());
                 ingresosDependientes += ingresoRepository.countByUserId(dependiente.getId());
                 egresosDependientes += egresoRepository.countByUserId(dependiente.getId());
-                cosechasDependientes += historialCosechaRepository.countByUsuarioId(dependiente.getId());
+                cosechasDependientes += consultaConteosCultivos.contarCosechas(dependiente.getId());
             }
             
             System.out.println("📊 [DashboardService] Estadísticas de dependientes:");
@@ -315,7 +283,7 @@ public class DashboardService {
         
         try {
             // 1. Valor de insumos en stock (stock actual × precio unitario)
-            BigDecimal valorInsumos = insumoRepository.findByUserId(userId)
+            BigDecimal valorInsumos = consultaInsumo.porUsuario(userId)
                     .stream()
                     .filter(insumo -> insumo.getPrecioUnitario() != null && insumo.getStockActual() != null)
                     .map(insumo -> {
@@ -328,31 +296,16 @@ public class DashboardService {
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
             
             // 2. Valor de maquinaria (estimado por unidad)
-            BigDecimal valorMaquinaria = maquinariaRepository.findByUserId(userId)
-                    .stream()
-                    .map(maq -> {
-                        // Estimación: $500,000 por maquinaria (ajustable)
-                        return new BigDecimal("500000");
-                    })
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal valorMaquinaria = new BigDecimal("500000")
+                    .multiply(BigDecimal.valueOf(consultaConteosCultivos.contarMaquinariaListada(userId)));
             
             // 3. Valor de cultivos en campo (estimado por hectárea)
-            BigDecimal valorCultivos = cultivoRepository.findByUsuarioId(userId)
-                    .stream()
-                    .map(cultivo -> {
-                        // Estimación: $50,000 por hectárea (ajustable según el cultivo)
-                        return new BigDecimal("50000");
-                    })
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal valorCultivos = new BigDecimal("50000")
+                    .multiply(BigDecimal.valueOf(consultaConteosCultivos.contarCultivosListados(userId)));
             
             // 4. Valor de lotes (estimado por hectárea)
-            BigDecimal valorLotes = plotRepository.findByUserId(userId)
-                    .stream()
-                    .map(lote -> {
-                        // Estimación: $100,000 por hectárea (valor de la tierra)
-                        return new BigDecimal("100000");
-                    })
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal valorLotes = new BigDecimal("100000")
+                    .multiply(BigDecimal.valueOf(consultaConteosCultivos.contarLotes(userId)));
             
             valorTotal = valorInsumos.add(valorMaquinaria).add(valorCultivos).add(valorLotes);
             
@@ -410,18 +363,15 @@ public class DashboardService {
             
             // Sumar estadísticas de todos los usuarios de la empresa
             for (User userEmpresa : usuariosEmpresa) {
-                // Contar solo campos activos para que coincida con FieldService
-                List<Field> camposActivos = fieldRepository.findByUserIdAndActivoTrue(userEmpresa.getId());
-                camposTotal += camposActivos != null ? camposActivos.size() : 0;
-                // Contar solo lotes activos para que coincida con PlotService
-                lotesTotal += plotRepository.countByUserIdAndActivoTrue(userEmpresa.getId());
-                cultivosTotal += cultivoRepository.countByUsuarioId(userEmpresa.getId());
-                insumosTotal += insumoRepository.countByUserId(userEmpresa.getId());
-                maquinariaTotal += maquinariaRepository.countByUserId(userEmpresa.getId());
-                laboresTotal += laborRepository.countByUsuarioId(userEmpresa.getId());
+                camposTotal += consultaConteosCultivos.contarCamposActivos(userEmpresa.getId());
+                lotesTotal += consultaConteosCultivos.contarLotesActivos(userEmpresa.getId());
+                cultivosTotal += consultaConteosCultivos.contarCultivos(userEmpresa.getId());
+                insumosTotal += consultaInsumo.contarPorUsuario(userEmpresa.getId());
+                maquinariaTotal += consultaConteosCultivos.contarMaquinaria(userEmpresa.getId());
+                laboresTotal += consultaConteosCultivos.contarLabores(userEmpresa.getId());
                 ingresosTotal += ingresoRepository.countByUserId(userEmpresa.getId());
                 egresosTotal += egresoRepository.countByUserId(userEmpresa.getId());
-                cosechasTotal += historialCosechaRepository.countByUsuarioId(userEmpresa.getId());
+                cosechasTotal += consultaConteosCultivos.contarCosechas(userEmpresa.getId());
             }
             
             System.out.println("📊 [DashboardService] Estadísticas globales:");
@@ -467,7 +417,7 @@ public class DashboardService {
             BigDecimal valorTotalActivos = BigDecimal.ZERO;
             
             // Calcular valor de todos los insumos
-            List<Insumo> todosInsumos = insumoRepository.findAll();
+            List<Insumo> todosInsumos = consultaInsumo.todos();
             for (Insumo insumo : todosInsumos) {
                 if (insumo.getPrecioUnitario() != null && insumo.getStockActual() != null) {
                     valorTotalActivos = valorTotalActivos.add(

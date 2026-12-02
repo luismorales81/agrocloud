@@ -21,7 +21,7 @@ import com.agrocloud.cultivos.domain.Labor.EstadoLabor;
 import com.agrocloud.model.enums.EstadoLote;
 import com.agrocloud.cultivos.infrastructure.CultivoRepository;
 import com.agrocloud.cultivos.infrastructure.PlotRepository;
-import com.agrocloud.core.inventory.infrastructure.InsumoRepository;
+import com.agrocloud.core.application.port.ConsultaInsumo;
 import com.agrocloud.cultivos.infrastructure.HistorialCosechaRepository;
 import com.agrocloud.cultivos.infrastructure.LaborInsumoRepository;
 import com.agrocloud.cultivos.infrastructure.LaborMaquinariaRepository;
@@ -66,8 +66,7 @@ public class SiembraService {
     private InventarioGranoService inventarioGranoService;
     
     @Autowired
-    @Qualifier("insumoRepositoryInventario")
-        private InsumoRepository insumoRepository;
+    private ConsultaInsumo consultaInsumo;
     
     @Autowired
     private HistorialCosechaRepository historialCosechaRepository;
@@ -151,7 +150,7 @@ public class SiembraService {
         java.util.List<LaborInsumo> insumosGuardados = new java.util.ArrayList<>();
         if (request.getInsumos() != null && !request.getInsumos().isEmpty()) {
             for (InsumoUsadoDTO insumoDTO : request.getInsumos()) {
-                Insumo insumo = insumoRepository.findById(insumoDTO.getInsumoId())
+                Insumo insumo = consultaInsumo.porId(insumoDTO.getInsumoId())
                         .orElseThrow(() -> new ResourceNotFoundException("Insumo no encontrado con ID: " + insumoDTO.getInsumoId()));
                 
                 LaborInsumo laborInsumo = new LaborInsumo();

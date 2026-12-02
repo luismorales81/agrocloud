@@ -5,7 +5,7 @@ import com.agrocloud.core.domain.Empresa;
 import com.agrocloud.core.application.EmpresaContextService;
 import com.agrocloud.core.application.UserService;
 import com.agrocloud.core.application.port.LoteParaPorcinosQuery;
-import com.agrocloud.cultivos.infrastructure.CultivoRepository;
+import com.agrocloud.core.application.port.ConsultaCultivoParaPorcinos;
 import com.agrocloud.porcinos.domain.ConsumoDiarioAutomatico;
 import com.agrocloud.porcinos.domain.ConsumoDiarioDetalle;
 import com.agrocloud.porcinos.domain.DiaAlimentacion;
@@ -47,7 +47,7 @@ public class CalendarioAlimentacionService {
     private LoteParaPorcinosQuery loteParaPorcinosQuery;
 
     @Autowired
-    private CultivoRepository cultivoRepository;
+    private ConsultaCultivoParaPorcinos consultaCultivoParaPorcinos;
 
     @Autowired
     @Lazy
@@ -135,7 +135,7 @@ public class CalendarioAlimentacionService {
                     detalle.setNombreComponente(detalle.getInsumo().getNombre());
                     detalle.setUnidadMedida(detalle.getInsumo().getUnidadMedida());
                 } else if (detalle.getCultivoId() != null) {
-                    detalle.setNombreComponente(cultivoRepository.findById(detalle.getCultivoId()).map(c -> c.getNombre()).orElse(null));
+                    detalle.setNombreComponente(consultaCultivoParaPorcinos.obtenerNombre(detalle.getCultivoId()).orElse(null));
                     detalle.setUnidadMedida("kg");
                 } else if (detalle.getInsumoCompuesto() != null) {
                     detalle.setNombreComponente(detalle.getInsumoCompuesto().getNombre());
@@ -288,7 +288,7 @@ public class CalendarioAlimentacionService {
                 detalle.setNombreComponente(detalle.getInsumo().getNombre());
                 detalle.setUnidadMedida(detalle.getInsumo().getUnidadMedida());
             } else if (detalle.getCultivoId() != null) {
-                detalle.setNombreComponente(cultivoRepository.findById(detalle.getCultivoId()).map(c -> c.getNombre()).orElse(null));
+                detalle.setNombreComponente(consultaCultivoParaPorcinos.obtenerNombre(detalle.getCultivoId()).orElse(null));
                 detalle.setUnidadMedida("kg");
             } else if (detalle.getInsumoCompuesto() != null) {
                 detalle.setNombreComponente(detalle.getInsumoCompuesto().getNombre());

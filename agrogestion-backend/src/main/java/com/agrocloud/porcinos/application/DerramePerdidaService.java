@@ -6,7 +6,8 @@ import com.agrocloud.core.application.EmpresaContextService;
 import com.agrocloud.core.inventory.application.InventoryService;
 import com.agrocloud.core.inventory.domain.InventoryOrigin;
 import com.agrocloud.core.inventory.domain.InventoryResult;
-import com.agrocloud.cultivos.infrastructure.CultivoRepository;
+import com.agrocloud.core.application.port.ConsultaCultivoParaPorcinos;
+import com.agrocloud.core.application.port.ConsultaInsumoCompuesto;
 import com.agrocloud.core.inventory.domain.Insumo;
 import com.agrocloud.core.inventory.domain.InsumoCompuesto;
 import com.agrocloud.porcinos.domain.DerramePerdida;
@@ -15,7 +16,6 @@ import com.agrocloud.porcinos.domain.MovimientoStockPorcino;
 import com.agrocloud.porcinos.infrastructure.DerramePerdidaRepository;
 import com.agrocloud.porcinos.infrastructure.DiaAlimentacionRepository;
 import com.agrocloud.porcinos.infrastructure.MovimientoStockPorcinoRepository;
-import com.agrocloud.core.inventory.infrastructure.InsumoCompuestoRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
@@ -54,8 +54,7 @@ public class DerramePerdidaService {
     private InventoryService inventoryService;
 
     @Autowired
-    @Qualifier("insumoCompuestoRepositoryInventario")
-        private InsumoCompuestoRepository insumoCompuestoRepository;
+    private ConsultaInsumoCompuesto consultaInsumoCompuesto;
 
     @Autowired
     private EmpresaContextService empresaContextService;
@@ -65,7 +64,7 @@ public class DerramePerdidaService {
     private com.agrocloud.core.application.CampanaContextService campanaContextService;
 
     @Autowired
-    private CultivoRepository cultivoRepository;
+    private ConsultaCultivoParaPorcinos consultaCultivoParaPorcinos;
 
     /**
      * Registrar derrame/pérdida
@@ -173,7 +172,7 @@ public class DerramePerdidaService {
                 derrameData.setNombreInsumo(info.nombre());
                 derrameData.setUnidadMedida(info.unidadMedida());
             });
-            InsumoCompuesto ref = insumoCompuestoRepository.findById(insumoCompuestoId)
+            InsumoCompuesto ref = consultaInsumoCompuesto.porId(insumoCompuestoId)
                     .orElseThrow(() -> new IllegalArgumentException("Insumo compuesto no encontrado"));
             derrameData.setInsumoCompuesto(ref);
             derrameData.setStockAnterior(stockAnterior);
@@ -276,7 +275,7 @@ public class DerramePerdidaService {
                 derrame.setNombreInsumo(derrame.getInsumo().getNombre());
                 derrame.setUnidadMedida(derrame.getInsumo().getUnidadMedida());
             } else if (derrame.getCultivoId() != null) {
-                derrame.setNombreInsumo(cultivoRepository.findById(derrame.getCultivoId()).map(c -> c.getNombre()).orElse(null));
+                derrame.setNombreInsumo(consultaCultivoParaPorcinos.obtenerNombre(derrame.getCultivoId()).orElse(null));
                 derrame.setUnidadMedida("kg");
             } else if (derrame.getInsumoCompuesto() != null) {
                 derrame.setNombreInsumo(derrame.getInsumoCompuesto().getNombre());

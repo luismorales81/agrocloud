@@ -8,7 +8,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
@@ -35,7 +34,6 @@ public class RecriaController {
     }
 
     @GetMapping
-    @Transactional(readOnly = true)
     public ResponseEntity<List<Recria>> getAllRecrias(
             @RequestParam(required = false) Boolean activas,
             @RequestParam(required = false) Boolean delPeriodoActivo,
@@ -56,7 +54,6 @@ public class RecriaController {
     }
 
     @GetMapping("/{id}")
-    @Transactional(readOnly = true)
     public ResponseEntity<Recria> getRecriaById(
             @PathVariable Long id,
             @AuthenticationPrincipal UserDetails userDetails) {
@@ -77,7 +74,6 @@ public class RecriaController {
     }
 
     @GetMapping("/lote/{loteId}")
-    @Transactional(readOnly = true)
     public ResponseEntity<List<Recria>> getRecriasByLote(
             @PathVariable Long loteId,
             @AuthenticationPrincipal UserDetails userDetails) {
@@ -99,7 +95,6 @@ public class RecriaController {
     }
 
     @PostMapping
-    @Transactional
     public ResponseEntity<?> crearRecria(
             @RequestBody Recria recria,
             @AuthenticationPrincipal UserDetails userDetails) {
@@ -121,7 +116,6 @@ public class RecriaController {
     }
 
     @PutMapping("/{id}")
-    @Transactional
     public ResponseEntity<?> actualizarRecria(
             @PathVariable Long id,
             @RequestBody Recria recria,
@@ -132,28 +126,11 @@ public class RecriaController {
                 return ResponseEntity.badRequest().body(Map.of("error", "Usuario no vÃ¡lido"));
             }
             
-            Optional<Recria> recriaExistente = recriaService.obtenerRecriaPorId(id, user);
-            if (recriaExistente.isEmpty()) {
+            Optional<Recria> recriaActualizada = recriaService.actualizarDatos(id, recria, user);
+            if (recriaActualizada.isEmpty()) {
                 return ResponseEntity.notFound().build();
             }
-            
-            // Actualizar campos permitidos
-            Recria recriaActualizada = recriaExistente.get();
-            if (recria.getPesoPromedio() != null) {
-                recriaActualizada.setPesoPromedio(recria.getPesoPromedio());
-            }
-            if (recria.getPesoIndividual() != null) {
-                recriaActualizada.setPesoIndividual(recria.getPesoIndividual());
-            }
-            if (recria.getEtapa() != null) {
-                recriaActualizada.setEtapa(recria.getEtapa());
-            }
-            if (recria.getObservaciones() != null) {
-                recriaActualizada.setObservaciones(recria.getObservaciones());
-            }
-            
-            // Guardar cambios (se puede crear mÃ©todo actualizarRecria en el servicio)
-            return ResponseEntity.ok(recriaActualizada);
+            return ResponseEntity.ok(recriaActualizada.get());
         } catch (Exception e) {
             System.err.println("Error al actualizar recrÃ­a: " + e.getMessage());
             e.printStackTrace();
@@ -162,7 +139,6 @@ public class RecriaController {
     }
 
     @PostMapping("/{id}/peso")
-    @Transactional
     public ResponseEntity<?> registrarPeso(
             @PathVariable Long id,
             @RequestBody Map<String, Object> request,
@@ -189,7 +165,6 @@ public class RecriaController {
     }
 
     @PostMapping("/{id}/egreso")
-    @Transactional
     public ResponseEntity<?> registrarEgreso(
             @PathVariable Long id,
             @RequestBody Map<String, Object> request,
@@ -207,11 +182,7 @@ public class RecriaController {
             String observaciones = request.get("observaciones") != null ? 
                 request.get("observaciones").toString() : null;
             
-            Recria recria = recriaService.cerrarRecria(id, fechaSalida, destino, user);
-            if (observaciones != null) {
-                recria.setObservaciones(observaciones);
-            }
-            
+            Recria recria = recriaService.cerrarRecria(id, fechaSalida, destino, observaciones, user);
             return ResponseEntity.ok(recria);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
@@ -223,7 +194,6 @@ public class RecriaController {
     }
 
     @DeleteMapping("/{id}")
-    @Transactional
     public ResponseEntity<?> eliminarRecria(
             @PathVariable Long id,
             @AuthenticationPrincipal UserDetails userDetails) {
@@ -233,13 +203,9 @@ public class RecriaController {
                 return ResponseEntity.badRequest().body(Map.of("error", "Usuario no vÃ¡lido"));
             }
             
-            Optional<Recria> recria = recriaService.obtenerRecriaPorId(id, user);
-            if (recria.isEmpty()) {
+            if (!recriaService.desactivar(id, user)) {
                 return ResponseEntity.notFound().build();
             }
-            
-            // Soft delete
-            recria.get().setActivo(false);
             return ResponseEntity.ok(Map.of("message", "RecrÃ­a eliminada correctamente"));
         } catch (Exception e) {
             System.err.println("Error al eliminar recrÃ­a: " + e.getMessage());

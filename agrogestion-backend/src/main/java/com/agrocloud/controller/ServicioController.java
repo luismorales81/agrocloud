@@ -9,7 +9,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
@@ -32,7 +31,6 @@ public class ServicioController {
     }
 
     @GetMapping
-    @Transactional(readOnly = true)
     public ResponseEntity<List<Servicio>> getAllServicios(@AuthenticationPrincipal UserDetails userDetails) {
         try {
             User user = obtenerUsuario(userDetails);
@@ -50,7 +48,6 @@ public class ServicioController {
     }
 
     @GetMapping("/pendientes-control")
-    @Transactional(readOnly = true)
     public ResponseEntity<List<Servicio>> getPendientesControl(@AuthenticationPrincipal UserDetails userDetails) {
         try {
             User user = obtenerUsuario(userDetails);
@@ -68,7 +65,6 @@ public class ServicioController {
     }
 
     @PostMapping
-    @Transactional
     public ResponseEntity<?> crearServicio(@RequestBody Map<String, Object> servicioData, @AuthenticationPrincipal UserDetails userDetails) {
         try {
             User user = obtenerUsuario(userDetails);
@@ -137,7 +133,6 @@ public class ServicioController {
     }
 
     @PostMapping("/{id}/control-celo")
-    @Transactional
     public ResponseEntity<?> registrarControlCelo(
             @PathVariable Long id,
             @RequestBody Map<String, Object> controlData,
@@ -183,7 +178,6 @@ public class ServicioController {
      * GET /api/v1/porcinos/servicios/{id}/gestacion
      */
     @GetMapping("/{id}/gestacion")
-    @Transactional(readOnly = true)
     public ResponseEntity<Map<String, Long>> getGestacionPorServicio(
             @PathVariable Long id,
             @AuthenticationPrincipal UserDetails userDetails) {

@@ -1,13 +1,10 @@
 package com.agrocloud.chatia.herramientas.impl;
 
 import com.agrocloud.chatia.herramientas.*;
+import com.agrocloud.core.application.port.ConsultaCatalogoCultivos;
 import com.agrocloud.cultivos.domain.HistorialCosecha;
 import com.agrocloud.cultivos.domain.Labor;
 import com.agrocloud.cultivos.domain.Plot;
-import com.agrocloud.cultivos.infrastructure.HistorialCosechaRepository;
-import com.agrocloud.cultivos.infrastructure.LaborRepository;
-import com.agrocloud.cultivos.infrastructure.PlotRepository;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import java.util.*;
@@ -16,17 +13,10 @@ import java.util.stream.Collectors;
 @Component
 public class ProveedorHerramientasCultivos implements ProveedorHerramientasChatIa {
 
-    private final PlotRepository plotRepository;
-    private final LaborRepository laborRepository;
-    private final HistorialCosechaRepository historialCosechaRepository;
+    private final ConsultaCatalogoCultivos consultaCatalogoCultivos;
 
-    public ProveedorHerramientasCultivos(
-            @Qualifier("plotRepositoryCultivos") PlotRepository plotRepository,
-            @Qualifier("laborRepositoryCultivos") LaborRepository laborRepository,
-            @Qualifier("historialCosechaRepositoryCultivos") HistorialCosechaRepository historialCosechaRepository) {
-        this.plotRepository = plotRepository;
-        this.laborRepository = laborRepository;
-        this.historialCosechaRepository = historialCosechaRepository;
+    public ProveedorHerramientasCultivos(ConsultaCatalogoCultivos consultaCatalogoCultivos) {
+        this.consultaCatalogoCultivos = consultaCatalogoCultivos;
     }
 
     @Override
@@ -71,7 +61,7 @@ public class ProveedorHerramientasCultivos implements ProveedorHerramientasChatI
     private List<Map<String, Object>> listarLotes(ContextoConsultaChatIa ctx, Map<String, Object> args) {
         int limite = HerramientasUtil.resolverLimite(args);
         String busqueda = HerramientasUtil.obtenerTexto(args, "busqueda");
-        List<Plot> lotes = plotRepository.findAccessibleByUserAndActivoTrue(ctx.getUsuario());
+        List<Plot> lotes = consultaCatalogoCultivos.lotesAccesiblesActivos(ctx.getUsuario());
         return lotes.stream()
                 .filter(l -> busqueda == null || busqueda.isBlank()
                         || l.getNombre().toLowerCase().contains(busqueda.toLowerCase()))
@@ -95,13 +85,13 @@ public class ProveedorHerramientasCultivos implements ProveedorHerramientasChatI
 
         List<Labor> labores;
         if (tiposTexto.isEmpty()) {
-            labores = laborRepository.findByLoteIdOrderByFechaInicioDesc(lote.getId());
+            labores = consultaCatalogoCultivos.laboresPorLoteMasReciente(lote.getId());
         } else {
             labores = new ArrayList<>();
             for (String tipo : tiposTexto) {
                 try {
                     Labor.TipoLabor tipoLabor = Labor.TipoLabor.valueOf(tipo.toUpperCase());
-                    labores.addAll(laborRepository.findByLoteAndTipoLaborOrderByFechaInicioDesc(lote, tipoLabor));
+                    labores.addAll(consultaCatalogoCultivos.laboresPorLoteYTipoMasReciente(lote, tipoLabor));
                 } catch (IllegalArgumentException ignored) {
                     // tipo inválido, omitir
                 }
@@ -119,7 +109,7 @@ public class ProveedorHerramientasCultivos implements ProveedorHerramientasChatI
     private List<Map<String, Object>> ultimasCosechas(ContextoConsultaChatIa ctx, Map<String, Object> args) {
         int limite = HerramientasUtil.resolverLimite(args);
         String nombreLote = HerramientasUtil.obtenerTexto(args, "nombreLote");
-        List<HistorialCosecha> historial = historialCosechaRepository.findAccessibleByUserConLoteYCultivo(ctx.getUsuario());
+        List<HistorialCosecha> historial = consultaCatalogoCultivos.cosechasAccesibles(ctx.getUsuario());
         return historial.stream()
                 .filter(h -> nombreLote == null || nombreLote.isBlank()
                         || (h.getLote() != null && h.getLote().getNombre().toLowerCase().contains(nombreLote.toLowerCase())))
@@ -137,7 +127,7 @@ public class ProveedorHerramientasCultivos implements ProveedorHerramientasChatI
     }
 
     private Plot resolverLoteCultivo(ContextoConsultaChatIa ctx, String nombreLote) {
-        List<Plot> lotes = plotRepository.findAccessibleByUserAndActivoTrue(ctx.getUsuario());
+        List<Plot> lotes = consultaCatalogoCultivos.lotesAccesiblesActivos(ctx.getUsuario());
         String busqueda = nombreLote.toLowerCase();
         return lotes.stream()
                 .filter(l -> l.getNombre().equalsIgnoreCase(nombreLote)

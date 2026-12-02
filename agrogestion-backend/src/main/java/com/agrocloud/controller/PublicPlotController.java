@@ -1,23 +1,19 @@
 package com.agrocloud.controller;
 
-import com.agrocloud.cultivos.domain.Plot;
+import com.agrocloud.core.application.port.ConsultaLotesPublicos;
 import com.agrocloud.dto.PlotDTO;
-import com.agrocloud.cultivos.infrastructure.PlotRepository;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/public/lotes")
 public class PublicPlotController {
 
     @Autowired
-    @Qualifier("plotRepositoryCultivos")
-    private PlotRepository plotRepository;
+    private ConsultaLotesPublicos consultaLotesPublicos;
 
     /**
      * Obtiene todos los lotes (público para el balance)
@@ -25,11 +21,7 @@ public class PublicPlotController {
     @GetMapping
     public ResponseEntity<List<PlotDTO>> getAllPlots() {
         try {
-            List<Plot> plots = plotRepository.findByActivoTrue();
-            List<PlotDTO> plotDTOs = plots.stream()
-                    .map(this::convertToDTO)
-                    .collect(Collectors.toList());
-            return ResponseEntity.ok(plotDTOs);
+            return ResponseEntity.ok(consultaLotesPublicos.activos());
         } catch (Exception e) {
             System.err.println("Error en getAllPlots: " + e.getMessage());
             e.printStackTrace();
@@ -43,11 +35,7 @@ public class PublicPlotController {
     @GetMapping("/usuario/{userId}")
     public ResponseEntity<List<PlotDTO>> getPlotsByUser(@PathVariable Long userId) {
         try {
-            List<Plot> plots = plotRepository.findByUserIdAndActivoTrue(userId);
-            List<PlotDTO> plotDTOs = plots.stream()
-                    .map(this::convertToDTO)
-                    .collect(Collectors.toList());
-            return ResponseEntity.ok(plotDTOs);
+            return ResponseEntity.ok(consultaLotesPublicos.activosDeUsuario(userId));
         } catch (Exception e) {
             System.err.println("Error en getPlotsByUser: " + e.getMessage());
             e.printStackTrace();
@@ -63,22 +51,4 @@ public class PublicPlotController {
         return ResponseEntity.ok("PublicPlotController funcionando correctamente");
     }
 
-    /**
-     * Convierte una entidad Plot a PlotDTO
-     */
-    private PlotDTO convertToDTO(Plot plot) {
-        return new PlotDTO(
-                plot.getId(),
-                plot.getNombre(),
-                plot.getDescripcion(),
-                plot.getAreaHectareas(),
-                plot.getEstado().name(),
-                plot.getTipoSuelo(),
-                plot.getActivo(),
-                plot.getFechaCreacion(),
-                plot.getFechaActualizacion(),
-                plot.getCampo() != null ? plot.getCampo().getId() : null,
-                plot.getUser() != null ? plot.getUser().getId() : null
-        );
-    }
 }

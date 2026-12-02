@@ -110,9 +110,10 @@ const ProgresoEstadoLotePanel: React.FC<ProgresoEstadoLotePanelProps> = ({ loteI
           <div style={{ fontSize: '12px', fontWeight: 600, color: '#374151', marginBottom: '4px' }}>Tareas del estado</div>
           <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '12px' }}>
             {progreso.tareas.map((t) => (
-              <li key={t.tipoLabor} style={{ color: t.completada ? '#059669' : '#b45309' }}>
+              <li key={`${t.tipoLabor}-${t.nombreTarea}`} style={{ color: t.completada ? '#059669' : '#b45309' }}>
                 {t.completada ? '✓' : '○'} {t.nombreTarea}
-                {t.esObligatoria && !t.completada && ' (obligatoria)'}
+                {t.esHito && ' (hito)'}
+                {t.esObligatoria && !t.completada && ' (obligatoria, no cambia el estado)'}
               </li>
             ))}
           </ul>

@@ -19,6 +19,7 @@ import SesionMangaFeedlotScreen from './pages/SesionMangaFeedlotScreen';
 import PerfilesLecturaMangaFeedlotScreen from './pages/PerfilesLecturaMangaFeedlotScreen';
 import DetalleSesionMangaFeedlotScreen from './pages/DetalleSesionMangaFeedlotScreen';
 import DetalleAnimalFeedlotScreen from './pages/DetalleAnimalFeedlotScreen';
+import AyudaFeedlotScreen from './pages/AyudaFeedlotScreen';
 
 const ID_MODULO: ModuleId = 'feedlot';
 
@@ -140,5 +141,10 @@ export const feedlotRoutes: ModuleRoute[] = [
     path: '/feedlot/configuracion/periodos',
     name: 'Períodos de gestión',
     component: envolverSiModuloFeedlotHabilitado(GestionPeriodosScreen),
+  },
+  {
+    path: '/feedlot/ayuda',
+    name: 'Ayuda',
+    component: envolverSiModuloFeedlotHabilitado(AyudaFeedlotScreen),
   },
 ];

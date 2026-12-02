@@ -80,4 +80,10 @@ export const porcinosMenu: MenuItem[] = [
     icono: 'CalendarDays',
     ruta: '/porcinos/configuracion/periodos',
   },
+  {
+    id: 'ayuda',
+    nombre: 'Ayuda',
+    icono: 'Book',
+    ruta: '/porcinos/ayuda',
+  },
 ];

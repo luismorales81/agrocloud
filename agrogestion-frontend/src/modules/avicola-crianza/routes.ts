@@ -12,6 +12,7 @@ import DetalleLoteCrianzaScreen from './screens/DetalleLoteCrianzaScreen';
 import ReportesCrianzaScreen from './screens/ReportesCrianzaScreen';
 import FinanzasDelModulo from '../../components/FinanzasDelModulo';
 import GestionPeriodosScreen from '../../components/GestionCampanasScreen';
+import AyudaAvicolaCrianzaScreen from './screens/AyudaAvicolaCrianzaScreen';
 
 const RedirigirCatalogoCrianzaAEstablecimientos = () =>
   React.createElement(Navigate, { to: '/avicola-crianza/establecimientos', replace: true });
@@ -78,5 +79,10 @@ export const avicolaCrianzaRoutes: ModuleRoute[] = [
     path: '/avicola-crianza/configuracion/periodos',
     name: 'Períodos de gestión',
     component: GestionPeriodosScreen,
+  },
+  {
+    path: '/avicola-crianza/ayuda',
+    name: 'Ayuda',
+    component: AyudaAvicolaCrianzaScreen,
   },
 ];

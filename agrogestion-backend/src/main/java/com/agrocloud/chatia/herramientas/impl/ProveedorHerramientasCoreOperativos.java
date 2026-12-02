@@ -1,20 +1,15 @@
 package com.agrocloud.chatia.herramientas.impl;
 
 import com.agrocloud.chatia.herramientas.*;
+import com.agrocloud.core.application.port.ConsultaCatalogoCultivos;
+import com.agrocloud.core.application.port.ConsultaInsumo;
+import com.agrocloud.core.application.port.ConsultaLibroChat;
+import com.agrocloud.core.application.port.ConsultaMovimientosInventario;
 import com.agrocloud.core.domain.Egreso;
 import com.agrocloud.core.domain.Ingreso;
-import com.agrocloud.core.infrastructure.EgresoRepository;
-import com.agrocloud.core.infrastructure.IngresoRepository;
 import com.agrocloud.core.inventory.domain.Insumo;
-import com.agrocloud.core.inventory.infrastructure.InsumoRepository;
-import com.agrocloud.core.inventory.infrastructure.MovimientoInventarioRepository;
 import com.agrocloud.cultivos.domain.Labor;
 import com.agrocloud.cultivos.domain.Plot;
-import com.agrocloud.cultivos.infrastructure.FieldRepository;
-import com.agrocloud.cultivos.infrastructure.LaborRepository;
-import com.agrocloud.cultivos.infrastructure.MaquinariaRepository;
-import com.agrocloud.cultivos.infrastructure.PlotRepository;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 
@@ -26,32 +21,20 @@ import java.util.stream.Collectors;
 @Component
 public class ProveedorHerramientasCoreOperativos implements ProveedorHerramientasChatIa {
 
-    private final InsumoRepository insumoRepository;
-    private final FieldRepository fieldRepository;
-    private final PlotRepository plotRepository;
-    private final LaborRepository laborRepository;
-    private final MaquinariaRepository maquinariaRepository;
-    private final IngresoRepository ingresoRepository;
-    private final EgresoRepository egresoRepository;
-    private final MovimientoInventarioRepository movimientoInventarioRepository;
+    private final ConsultaInsumo consultaInsumo;
+    private final ConsultaCatalogoCultivos consultaCatalogoCultivos;
+    private final ConsultaLibroChat consultaLibroChat;
+    private final ConsultaMovimientosInventario consultaMovimientosInventario;
 
     public ProveedorHerramientasCoreOperativos(
-            @Qualifier("insumoRepositoryInventario") InsumoRepository insumoRepository,
-            @Qualifier("fieldRepositoryCultivos") FieldRepository fieldRepository,
-            @Qualifier("plotRepositoryCultivos") PlotRepository plotRepository,
-            @Qualifier("laborRepositoryCultivos") LaborRepository laborRepository,
-            @Qualifier("maquinariaRepositoryCultivos") MaquinariaRepository maquinariaRepository,
-            @Qualifier("ingresoRepositoryCore") IngresoRepository ingresoRepository,
-            @Qualifier("egresoRepositoryCore") EgresoRepository egresoRepository,
-            @Qualifier("movimientoInventarioRepositoryInventario") MovimientoInventarioRepository movimientoInventarioRepository) {
-        this.insumoRepository = insumoRepository;
-        this.fieldRepository = fieldRepository;
-        this.plotRepository = plotRepository;
-        this.laborRepository = laborRepository;
-        this.maquinariaRepository = maquinariaRepository;
-        this.ingresoRepository = ingresoRepository;
-        this.egresoRepository = egresoRepository;
-        this.movimientoInventarioRepository = movimientoInventarioRepository;
+            ConsultaInsumo consultaInsumo,
+            ConsultaCatalogoCultivos consultaCatalogoCultivos,
+            ConsultaLibroChat consultaLibroChat,
+            ConsultaMovimientosInventario consultaMovimientosInventario) {
+        this.consultaInsumo = consultaInsumo;
+        this.consultaCatalogoCultivos = consultaCatalogoCultivos;
+        this.consultaLibroChat = consultaLibroChat;
+        this.consultaMovimientosInventario = consultaMovimientosInventario;
     }
 
     @Override
@@ -155,7 +138,7 @@ public class ProveedorHerramientasCoreOperativos implements ProveedorHerramienta
         String tipoTexto = HerramientasUtil.obtenerTexto(args, "tipo");
         boolean soloStockBajo = HerramientasUtil.obtenerBooleano(args, "soloStockBajo", false);
 
-        return insumoRepository.findByEmpresaIdAndActivoTrue(ctx.getEmpresaId()).stream()
+        return consultaInsumo.activosPorEmpresa(ctx.getEmpresaId()).stream()
                 .filter(i -> busqueda == null || busqueda.isBlank()
                         || i.getNombre().toLowerCase().contains(busqueda.toLowerCase()))
                 .filter(i -> {
@@ -185,7 +168,7 @@ public class ProveedorHerramientasCoreOperativos implements ProveedorHerramienta
         LocalDate hoy = LocalDate.now();
         LocalDate limiteVencimiento = hoy.plusDays(dias);
 
-        return insumoRepository.findByEmpresaIdAndActivoTrue(ctx.getEmpresaId()).stream()
+        return consultaInsumo.activosPorEmpresa(ctx.getEmpresaId()).stream()
                 .filter(i -> i.getFechaVencimiento() != null)
                 .filter(i -> {
                     LocalDate venc = i.getFechaVencimiento();
@@ -212,7 +195,7 @@ public class ProveedorHerramientasCoreOperativos implements ProveedorHerramienta
         int limite = HerramientasUtil.resolverLimite(args);
         String busqueda = HerramientasUtil.obtenerTexto(args, "busqueda");
 
-        return fieldRepository.findByEmpresaIdAndActivoTrue(ctx.getEmpresaId()).stream()
+        return consultaCatalogoCultivos.camposActivosPorEmpresa(ctx.getEmpresaId()).stream()
                 .filter(f -> busqueda == null || busqueda.isBlank()
                         || f.getNombre().toLowerCase().contains(busqueda.toLowerCase()))
                 .limit(limite)
@@ -224,7 +207,7 @@ public class ProveedorHerramientasCoreOperativos implements ProveedorHerramienta
         int limite = HerramientasUtil.resolverLimite(args);
         String busqueda = HerramientasUtil.obtenerTexto(args, "busqueda");
 
-        return plotRepository.findByCampo_Empresa_IdAndActivoTrue(ctx.getEmpresaId()).stream()
+        return consultaCatalogoCultivos.lotesActivosPorEmpresa(ctx.getEmpresaId()).stream()
                 .filter(l -> busqueda == null || busqueda.isBlank()
                         || l.getNombre().toLowerCase().contains(busqueda.toLowerCase()))
                 .limit(limite)
@@ -235,7 +218,7 @@ public class ProveedorHerramientasCoreOperativos implements ProveedorHerramienta
     private List<Map<String, Object>> consultarLabores(ContextoConsultaChatIa ctx, Map<String, Object> args) {
         int limite = HerramientasUtil.resolverLimite(args);
         List<Long> loteIds = FiltroEmpresaChatIa.idsLotesEmpresa(
-                plotRepository.findByCampo_Empresa_IdAndActivoTrue(ctx.getEmpresaId()));
+                consultaCatalogoCultivos.lotesActivosPorEmpresa(ctx.getEmpresaId()));
         if (loteIds.isEmpty()) {
             return List.of();
         }
@@ -244,7 +227,7 @@ public class ProveedorHerramientasCoreOperativos implements ProveedorHerramienta
         String nombreLote = HerramientasUtil.obtenerTexto(args, "nombreLote");
         Long loteIdFiltro = null;
         if (nombreLote != null && !nombreLote.isBlank()) {
-            loteIdFiltro = plotRepository.findByCampo_Empresa_IdAndActivoTrue(ctx.getEmpresaId()).stream()
+            loteIdFiltro = consultaCatalogoCultivos.lotesActivosPorEmpresa(ctx.getEmpresaId()).stream()
                     .filter(l -> l.getNombre().equalsIgnoreCase(nombreLote)
                             || l.getNombre().toLowerCase().contains(nombreLote.toLowerCase()))
                     .map(Plot::getId)
@@ -269,7 +252,7 @@ public class ProveedorHerramientasCoreOperativos implements ProveedorHerramienta
         LocalDate fechaDesde = HerramientasUtil.obtenerFecha(args, "fechaDesde");
         LocalDate fechaHasta = HerramientasUtil.obtenerFecha(args, "fechaHasta");
 
-        return laborRepository.findActivasFiltradasByLoteIdIn(
+        return consultaCatalogoCultivos.laboresActivasFiltradas(
                         loteIds, loteIdFiltro, estado, soloVencidas, fechaDesde, fechaHasta, busqueda)
                 .stream()
                 .limit(limite)
@@ -282,7 +265,7 @@ public class ProveedorHerramientasCoreOperativos implements ProveedorHerramienta
         String busqueda = HerramientasUtil.obtenerTexto(args, "busqueda");
         boolean soloRequiereMantenimiento = HerramientasUtil.obtenerBooleano(args, "soloRequiereMantenimiento", false);
 
-        return maquinariaRepository.findByEmpresaIdAndActivoTrue(ctx.getEmpresaId()).stream()
+        return consultaCatalogoCultivos.maquinariaActivaPorEmpresa(ctx.getEmpresaId()).stream()
                 .filter(m -> busqueda == null || busqueda.isBlank()
                         || m.getNombre().toLowerCase().contains(busqueda.toLowerCase()))
                 .map(MapeadoresDatosChatIa::mapearMaquinaria)
@@ -305,18 +288,18 @@ public class ProveedorHerramientasCoreOperativos implements ProveedorHerramienta
 
         Long campanaId = ctx.getCampanaId();
         BigDecimal totalIngresos = campanaId != null
-                ? ingresoRepository.calcularTotalIngresosPorCampanaYFecha(campanaId, fechaDesde, fechaHasta)
-                : ingresoRepository.calcularTotalIngresosPorUsuarioYFecha(ctx.getUsuarioId(), fechaDesde, fechaHasta);
+                ? consultaLibroChat.totalIngresosPorCampana(campanaId, fechaDesde, fechaHasta)
+                : consultaLibroChat.totalIngresosPorUsuario(ctx.getUsuarioId(), fechaDesde, fechaHasta);
         BigDecimal totalEgresos = campanaId != null
-                ? egresoRepository.calcularTotalEgresosPorCampanaYFecha(campanaId, fechaDesde, fechaHasta)
-                : egresoRepository.calcularTotalEgresosPorUsuarioYFecha(ctx.getUsuarioId(), fechaDesde, fechaHasta);
+                ? consultaLibroChat.totalEgresosPorCampana(campanaId, fechaDesde, fechaHasta)
+                : consultaLibroChat.totalEgresosPorUsuario(ctx.getUsuarioId(), fechaDesde, fechaHasta);
 
         List<Ingreso> ingresos = campanaId != null
-                ? ingresoRepository.findByCampanaIdAndFechaBetweenOrderByFechaDesc(campanaId, fechaDesde, fechaHasta)
-                : ingresoRepository.findByUserIdAndFechaBetweenOrderByFechaDesc(ctx.getUsuarioId(), fechaDesde, fechaHasta);
+                ? consultaLibroChat.ingresosPorCampana(campanaId, fechaDesde, fechaHasta)
+                : consultaLibroChat.ingresosPorUsuario(ctx.getUsuarioId(), fechaDesde, fechaHasta);
         List<Egreso> egresos = campanaId != null
-                ? egresoRepository.findByCampanaIdAndFechaBetweenOrderByFechaDesc(campanaId, fechaDesde, fechaHasta)
-                : egresoRepository.findByUserIdAndFechaBetweenOrderByFechaDesc(ctx.getUsuarioId(), fechaDesde, fechaHasta);
+                ? consultaLibroChat.egresosPorCampana(campanaId, fechaDesde, fechaHasta)
+                : consultaLibroChat.egresosPorUsuario(ctx.getUsuarioId(), fechaDesde, fechaHasta);
 
         Map<String, Object> resumen = new LinkedHashMap<>();
         resumen.put("fechaDesde", fechaDesde.toString());
@@ -336,8 +319,8 @@ public class ProveedorHerramientasCoreOperativos implements ProveedorHerramienta
         int limite = HerramientasUtil.resolverLimite(args);
         String nombreInsumo = HerramientasUtil.obtenerTexto(args, "nombreInsumo");
 
-        return movimientoInventarioRepository
-                .findRecientesPorEmpresa(ctx.getEmpresaId(), PageRequest.of(0, limite * 3))
+        return consultaMovimientosInventario
+                .recientesPorEmpresa(ctx.getEmpresaId(), PageRequest.of(0, limite * 3))
                 .stream()
                 .filter(m -> nombreInsumo == null || nombreInsumo.isBlank()
                         || (m.getInsumo() != null && m.getInsumo().getNombre().toLowerCase()

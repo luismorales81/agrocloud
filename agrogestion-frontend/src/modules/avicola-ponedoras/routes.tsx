@@ -9,6 +9,7 @@ import RazasPonedorasScreen from './pages/RazasPonedorasScreen';
 import AvicolaPonedorasDetalleGalponScreen from './pages/AvicolaPonedorasDetalleGalponScreen';
 import GestionPeriodosScreen from '../../components/GestionCampanasScreen';
 import FinanzasDelModulo from '../../components/FinanzasDelModulo';
+import AyudaAvicolaPonedorasScreen from './pages/AyudaAvicolaPonedorasScreen';
 
 const ID_MODULO: ModuleId = 'avicola-ponedoras';
 
@@ -74,5 +75,10 @@ export const avicolaPonedorasRoutes: ModuleRoute[] = [
     path: '/avicola-ponedoras/configuracion/periodos',
     name: 'Períodos de gestión',
     component: envolverSiModuloPonedorasHabilitado(GestionPeriodosScreen),
+  },
+  {
+    path: '/avicola-ponedoras/ayuda',
+    name: 'Ayuda',
+    component: envolverSiModuloPonedorasHabilitado(AyudaAvicolaPonedorasScreen),
   },
 ];

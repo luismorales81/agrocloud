@@ -52,6 +52,7 @@ interface TareaPorEstadoConfig {
   nombreTarea: string;
   descripcion?: string;
   esObligatoria: boolean;
+  esHito?: boolean;
   orden: number;
   activo: boolean;
   tipoCultivoId?: number;
@@ -126,6 +127,7 @@ const ConfiguracionEstadosScreen: React.FC = () => {
     nombreTarea: '',
     descripcion: '',
     esObligatoria: false,
+    esHito: false,
     orden: 0,
     activo: true,
   });
@@ -542,6 +544,7 @@ const ConfiguracionEstadosScreen: React.FC = () => {
         nombreTarea: '',
         descripcion: '',
         esObligatoria: false,
+        esHito: false,
         orden: (tareas.get(estadoId)?.length || 0) + 1,
         activo: true,
       });
@@ -1401,6 +1404,18 @@ const ConfiguracionEstadosScreen: React.FC = () => {
                                 <span style={{ color: '#6b7280', fontSize: '0.875rem' }}>
                                   ({tarea.tipoLabor})
                                 </span>
+                                {tarea.esHito && (
+                                  <span style={{
+                                    padding: '0.25rem 0.5rem',
+                                    backgroundColor: '#dbeafe',
+                                    color: '#1d4ed8',
+                                    borderRadius: '0.25rem',
+                                    fontSize: '0.75rem',
+                                    fontWeight: '600',
+                                  }}>
+                                    Hito
+                                  </span>
+                                )}
                                 {tarea.esObligatoria && (
                                   <span style={{
                                     padding: '0.25rem 0.5rem',
@@ -1855,7 +1870,22 @@ const ConfiguracionEstadosScreen: React.FC = () => {
                   checked={formTarea.esObligatoria}
                   onChange={(e) => setFormTarea({ ...formTarea, esObligatoria: e.target.checked })}
                 />
-                <span>Tarea obligatoria</span>
+                <span>Tarea obligatoria (solo avisa; no cambia el estado del lote)</span>
+              </label>
+
+              <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(formTarea.esHito)}
+                  onChange={(e) => setFormTarea({ ...formTarea, esHito: e.target.checked })}
+                  style={{ marginTop: '0.2rem' }}
+                />
+                <span>
+                  Es hito de avance
+                  <span style={{ display: 'block', color: '#6b7280', fontSize: '0.85rem' }}>
+                    Al completarla en el ciclo, y si el modo del estado es Tareas o Mixto, el lote puede pasar al estado siguiente. Use esto para siembra, cosecha o corte. Riego y fertilización no deberían ser hito.
+                  </span>
+                </span>
               </label>
 
               <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem' }}>

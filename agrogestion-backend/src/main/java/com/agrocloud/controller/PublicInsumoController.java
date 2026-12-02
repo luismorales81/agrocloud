@@ -1,12 +1,10 @@
 package com.agrocloud.controller;
 
+import com.agrocloud.core.application.port.ConsultaInsumo;
 import com.agrocloud.core.inventory.domain.Insumo;
 import com.agrocloud.model.dto.InsumoDTO;
-import com.agrocloud.core.inventory.infrastructure.InsumoRepository;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.ResponseEntity;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -20,12 +18,10 @@ import java.util.stream.Collectors;
  */
 @RestController
 @RequestMapping("/api/public/insumos")
-@Transactional
 public class PublicInsumoController {
 
     @Autowired
-    @Qualifier("insumoRepositoryInventario")
-        private InsumoRepository insumoRepository;
+    private ConsultaInsumo consultaInsumo;
 
     /**
      * Obtiene todos los insumos (público).
@@ -37,7 +33,7 @@ public class PublicInsumoController {
             System.out.println("🔍 [INSUMOS] Verificando repositorio...");
             
             // Verificar si el repositorio está disponible
-            if (insumoRepository == null) {
+            if (consultaInsumo == null) {
                 System.err.println("❌ [INSUMOS] InsumoRepository es null");
                 return ResponseEntity.status(500).body(null);
             }
@@ -47,7 +43,7 @@ public class PublicInsumoController {
             
             try {
                 // Verificar conexión a base de datos
-                long count = insumoRepository.count();
+                long count = consultaInsumo.contarTodos();
                 System.out.println("✅ [INSUMOS] Conexión a BD OK. Total insumos en BD: " + count);
             } catch (Exception dbError) {
                 System.err.println("❌ [INSUMOS] Error conectando a BD: " + dbError.getMessage());
@@ -56,7 +52,7 @@ public class PublicInsumoController {
             }
             
             System.out.println("📊 [INSUMOS] Ejecutando findAll()...");
-            List<Insumo> insumos = insumoRepository.findAll();
+            List<Insumo> insumos = consultaInsumo.todosConUsuario();
             System.out.println("✅ [INSUMOS] findAll() ejecutado exitosamente");
             System.out.println("📊 [INSUMOS] Insumos obtenidos: " + insumos.size());
             
@@ -89,7 +85,7 @@ public class PublicInsumoController {
     public ResponseEntity<InsumoDTO> obtenerInsumoPorId(@PathVariable Long id) {
         try {
             System.out.println("🔍 [INSUMOS] Obteniendo insumo con ID: " + id);
-            Insumo insumo = insumoRepository.findById(id).orElse(null);
+            Insumo insumo = consultaInsumo.porIdConUsuario(id).orElse(null);
             
             if (insumo == null) {
                 System.out.println("❌ [INSUMOS] Insumo no encontrado con ID: " + id);
@@ -113,7 +109,7 @@ public class PublicInsumoController {
     public ResponseEntity<InsumoDTO> crearInsumo(@RequestBody Insumo insumo) {
         try {
             System.out.println("🔍 [INSUMOS] Creando nuevo insumo: " + insumo.getNombre());
-            Insumo insumoGuardado = insumoRepository.save(insumo);
+            Insumo insumoGuardado = consultaInsumo.guardarConUsuario(insumo);
             System.out.println("✅ [INSUMOS] Insumo creado con ID: " + insumoGuardado.getId());
             
             InsumoDTO insumoDTO = new InsumoDTO(insumoGuardado);
@@ -133,13 +129,13 @@ public class PublicInsumoController {
         try {
             System.out.println("🔍 [INSUMOS] Actualizando insumo con ID: " + id);
             
-            if (!insumoRepository.existsById(id)) {
+            if (!consultaInsumo.existe(id)) {
                 System.out.println("❌ [INSUMOS] Insumo no encontrado con ID: " + id);
                 return ResponseEntity.notFound().build();
             }
             
             insumo.setId(id);
-            Insumo insumoActualizado = insumoRepository.save(insumo);
+            Insumo insumoActualizado = consultaInsumo.guardarConUsuario(insumo);
             System.out.println("✅ [INSUMOS] Insumo actualizado: " + insumoActualizado.getNombre());
             
             InsumoDTO insumoDTO = new InsumoDTO(insumoActualizado);
@@ -159,12 +155,12 @@ public class PublicInsumoController {
         try {
             System.out.println("🔍 [INSUMOS] Eliminando insumo con ID: " + id);
             
-            if (!insumoRepository.existsById(id)) {
+            if (!consultaInsumo.existe(id)) {
                 System.out.println("❌ [INSUMOS] Insumo no encontrado con ID: " + id);
                 return ResponseEntity.notFound().build();
             }
             
-            insumoRepository.deleteById(id);
+            consultaInsumo.eliminarPorId(id);
             System.out.println("✅ [INSUMOS] Insumo eliminado con ID: " + id);
             return ResponseEntity.noContent().build();
         } catch (Exception e) {
@@ -183,13 +179,13 @@ public class PublicInsumoController {
             System.out.println("🧪 Endpoint de prueba ejecutándose...");
             
             // Verificar repositorio
-            if (insumoRepository == null) {
+            if (consultaInsumo == null) {
                 return ResponseEntity.status(500).body("❌ InsumoRepository es null");
             }
             
             // Verificar conexión a base de datos
             try {
-                long count = insumoRepository.count();
+                long count = consultaInsumo.contarTodos();
                 return ResponseEntity.ok("✅ PublicInsumoController funcionando correctamente. Total insumos: " + count);
             } catch (Exception e) {
                 return ResponseEntity.status(500).body("❌ Error conectando a base de datos: " + e.getMessage());

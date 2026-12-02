@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { climaService } from '../services/climaService';
 
+const USE_MOCK_DATA = false;
+
 interface WeatherData {
   location: string;
   temperature: number;

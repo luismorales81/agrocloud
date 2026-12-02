@@ -2,11 +2,10 @@ package com.agrocloud.core.application;
 
 import com.agrocloud.dto.BalanceDTO;
 import com.agrocloud.dto.DetalleBalanceDTO;
-import com.agrocloud.cultivos.domain.Labor;
+import com.agrocloud.core.application.port.ConsultaCostosLabor;
 import com.agrocloud.core.domain.User;
 import com.agrocloud.core.infrastructure.IngresoRepository;
 import com.agrocloud.core.infrastructure.EgresoRepository;
-import com.agrocloud.cultivos.infrastructure.LaborRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
@@ -37,8 +36,7 @@ public class BalanceService {
     private EgresoRepository egresoRepository;
 
     @Autowired
-    @Qualifier("laborRepositoryCultivos")
-    private LaborRepository laborRepository;
+    private ConsultaCostosLabor consultaCostosLabor;
 
 
     @Autowired
@@ -189,23 +187,19 @@ public class BalanceService {
      * Calcula el total de costos para un usuario.
      */
     private BigDecimal calcularTotalCostos(Long usuarioId, LocalDate fechaInicio, LocalDate fechaFin) {
-        BigDecimal costosLabores = laborRepository.findByUsuarioIdAndFechaInicioBetween(usuarioId, fechaInicio, fechaFin)
+        return consultaCostosLabor.costosPorUsuario(usuarioId, fechaInicio, fechaFin)
                 .stream()
-                .filter(labor -> labor.getCostoTotal() != null)
-                .map(Labor::getCostoTotal)
+                .map(DetalleBalanceDTO::getMonto)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-        return costosLabores;
     }
 
     /**
      * Calcula el total de costos para un lote específico.
      */
     private BigDecimal calcularTotalCostosPorLote(Long loteId, LocalDate fechaInicio, LocalDate fechaFin) {
-        return laborRepository.findByLoteIdAndFechaInicioBetween(loteId, fechaInicio, fechaFin)
+        return consultaCostosLabor.costosPorLote(loteId, fechaInicio, fechaFin)
                 .stream()
-                .filter(labor -> labor.getCostoTotal() != null)
-                .map(Labor::getCostoTotal)
+                .map(DetalleBalanceDTO::getMonto)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
@@ -268,58 +262,14 @@ public class BalanceService {
      * Obtiene los detalles de costos.
      */
     private List<DetalleBalanceDTO> obtenerDetallesCostos(Long usuarioId, LocalDate fechaInicio, LocalDate fechaFin) {
-        List<DetalleBalanceDTO> detalles = new ArrayList<>();
-
-        // Costos de labores
-        laborRepository.findByUsuarioIdAndFechaInicioBetween(usuarioId, fechaInicio, fechaFin)
-                .stream()
-                .filter(labor -> labor.getCostoTotal() != null)
-                .forEach(labor -> {
-                    String concepto = labor.getDescripcion();
-                    if (concepto == null || concepto.trim().isEmpty()) {
-                        concepto = labor.getTipoLabor().toString() + " en lote " + 
-                                   (labor.getLote() != null ? labor.getLote().getNombre() : "sin lote");
-                    }
-                    detalles.add(new DetalleBalanceDTO(
-                        "COSTO",
-                        concepto,
-                        labor.getFechaInicio(),
-                        labor.getCostoTotal(),
-                        "LABOR - " + labor.getTipoLabor().toString(),
-                        labor.getLote() != null ? labor.getLote().getNombre() : null,
-                        labor.getDescripcion()
-                    ));
-                });
-
-        // Costos de mantenimiento - No implementado en el sistema actual
-
-        return detalles;
+        return new ArrayList<>(consultaCostosLabor.costosPorUsuario(usuarioId, fechaInicio, fechaFin));
     }
 
     /**
      * Obtiene los detalles de costos por lote.
      */
     private List<DetalleBalanceDTO> obtenerDetallesCostosPorLote(Long loteId, LocalDate fechaInicio, LocalDate fechaFin) {
-        return laborRepository.findByLoteIdAndFechaInicioBetween(loteId, fechaInicio, fechaFin)
-                .stream()
-                .filter(labor -> labor.getCostoTotal() != null)
-                .map(labor -> {
-                    String concepto = labor.getDescripcion();
-                    if (concepto == null || concepto.trim().isEmpty()) {
-                        concepto = labor.getTipoLabor().toString() + " en lote " + 
-                                   (labor.getLote() != null ? labor.getLote().getNombre() : "sin lote");
-                    }
-                    return new DetalleBalanceDTO(
-                        "COSTO",
-                        concepto,
-                        labor.getFechaInicio(),
-                        labor.getCostoTotal(),
-                        "LABOR - " + labor.getTipoLabor().toString(),
-                        labor.getLote() != null ? labor.getLote().getNombre() : null,
-                        labor.getDescripcion()
-                    );
-                })
-                .collect(Collectors.toList());
+        return consultaCostosLabor.costosPorLote(loteId, fechaInicio, fechaFin);
     }
 
     /**

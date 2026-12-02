@@ -1,10 +1,10 @@
 package com.agrocloud.porcinos.application;
 
+import com.agrocloud.core.application.port.ConsultaInsumoCompuesto;
+import com.agrocloud.core.application.port.RegistroRecordatorio;
 import com.agrocloud.core.domain.Empresa;
 import com.agrocloud.core.domain.Recordatorio;
 import com.agrocloud.core.domain.User;
-import com.agrocloud.core.infrastructure.EmpresaRepository;
-import com.agrocloud.core.infrastructure.RecordatorioRepository;
 import com.agrocloud.core.inventory.domain.InsumoCompuesto;
 import com.agrocloud.porcinos.domain.PlanRecria;
 import com.agrocloud.porcinos.domain.PlanRecriaRecetaSugerencia;
@@ -14,8 +14,6 @@ import com.agrocloud.porcinos.domain.RecetaAlimentacionPorEtapa;
 import com.agrocloud.porcinos.infrastructure.PlanRecriaEntityRepository;
 import com.agrocloud.porcinos.infrastructure.RecetaAlimentacionPorEtapaRepository;
 import com.agrocloud.porcinos.infrastructure.RecriaRepository;
-import com.agrocloud.core.inventory.infrastructure.InsumoCompuestoRepository;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,25 +25,22 @@ import java.util.Optional;
 @Service
 public class ServicioWizardPlanRecriaAplicacion {
 
-    private final EmpresaRepository empresaRepository;
     private final RecriaRepository recriaRepository;
     private final PlanRecriaEntityRepository planRecriaEntityRepository;
-    private final InsumoCompuestoRepository insumoCompuestoRepository;
+    private final ConsultaInsumoCompuesto consultaInsumoCompuesto;
     private final RecetaAlimentacionPorEtapaRepository recetaAlimentacionPorEtapaRepository;
-    private final RecordatorioRepository recordatorioRepository;
+    private final RegistroRecordatorio registroRecordatorio;
 
-    public ServicioWizardPlanRecriaAplicacion(@Qualifier("empresaRepositoryCore") EmpresaRepository empresaRepository,
-                                              RecriaRepository recriaRepository,
+    public ServicioWizardPlanRecriaAplicacion(RecriaRepository recriaRepository,
                                               PlanRecriaEntityRepository planRecriaEntityRepository,
-                                              @Qualifier("insumoCompuestoRepositoryInventario") InsumoCompuestoRepository insumoCompuestoRepository,
+                                              ConsultaInsumoCompuesto consultaInsumoCompuesto,
                                               RecetaAlimentacionPorEtapaRepository recetaAlimentacionPorEtapaRepository,
-                                              RecordatorioRepository recordatorioRepository) {
-        this.empresaRepository = empresaRepository;
+                                              RegistroRecordatorio registroRecordatorio) {
         this.recriaRepository = recriaRepository;
         this.planRecriaEntityRepository = planRecriaEntityRepository;
-        this.insumoCompuestoRepository = insumoCompuestoRepository;
+        this.consultaInsumoCompuesto = consultaInsumoCompuesto;
         this.recetaAlimentacionPorEtapaRepository = recetaAlimentacionPorEtapaRepository;
-        this.recordatorioRepository = recordatorioRepository;
+        this.registroRecordatorio = registroRecordatorio;
     }
 
     @Transactional
@@ -59,7 +54,7 @@ public class ServicioWizardPlanRecriaAplicacion {
         int recetasCreadas = 0;
 
         for (PlanRecriaRecetaSugerencia sug : plan.getRecetasSugeridas()) {
-            Optional<InsumoCompuesto> ic = insumoCompuestoRepository.findFirstByEmpresaAndNombreIgnoreCaseAndActivoTrue(
+            Optional<InsumoCompuesto> ic = consultaInsumoCompuesto.activoPorEmpresaYNombre(
                     empresa, sug.getNombreInsumoCompuesto());
             if (ic.isEmpty()) {
                 advertencias.add("Sin insumo compuesto coincidente: " + sug.getNombreInsumoCompuesto());
@@ -86,7 +81,7 @@ public class ServicioWizardPlanRecriaAplicacion {
                     recria.getFechaIngreso().plusDays(rs.getDiasDesdeIngreso()), tipoRec);
             rec.setDescripcion(desc);
             rec.setLoteId(recria.getLoteId());
-            recordatorioRepository.save(rec);
+            registroRecordatorio.guardar(rec);
         }
 
         return new ResultadoAplicacion(recetasCreadas, advertencias);

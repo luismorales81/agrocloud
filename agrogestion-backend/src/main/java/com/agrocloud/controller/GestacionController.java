@@ -8,7 +8,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
@@ -32,7 +31,6 @@ public class GestacionController {
     }
 
     @GetMapping
-    @Transactional(readOnly = true)
     public ResponseEntity<List<Gestacion>> getAllGestaciones(@AuthenticationPrincipal UserDetails userDetails) {
         try {
             User user = obtenerUsuario(userDetails);
@@ -49,7 +47,6 @@ public class GestacionController {
     }
 
     @GetMapping("/activas")
-    @Transactional(readOnly = true)
     public ResponseEntity<List<Gestacion>> getGestacionesActivas(@AuthenticationPrincipal UserDetails userDetails) {
         try {
             User user = obtenerUsuario(userDetails);
@@ -66,7 +63,6 @@ public class GestacionController {
     }
 
     @GetMapping("/proximos-partos")
-    @Transactional(readOnly = true)
     public ResponseEntity<List<Gestacion>> getProximosPartos(
             @RequestParam(required = false, defaultValue = "7") int dias,
             @AuthenticationPrincipal UserDetails userDetails) {
@@ -85,7 +81,6 @@ public class GestacionController {
     }
 
     @GetMapping("/{id}")
-    @Transactional(readOnly = true)
     public ResponseEntity<Gestacion> getGestacionById(
             @PathVariable Long id,
             @AuthenticationPrincipal UserDetails userDetails) {

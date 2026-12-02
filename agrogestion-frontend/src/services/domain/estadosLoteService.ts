@@ -15,6 +15,7 @@ export interface TareaProgresoEstado {
   tipoLabor: string;
   nombreTarea: string;
   esObligatoria: boolean;
+  esHito?: boolean;
   completada: boolean;
 }
 

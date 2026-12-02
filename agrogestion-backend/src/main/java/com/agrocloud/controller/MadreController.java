@@ -8,7 +8,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -33,7 +32,6 @@ public class MadreController {
     }
 
     @GetMapping
-    @Transactional(readOnly = true)
     public ResponseEntity<List<Madre>> getAllMadres(
             @AuthenticationPrincipal UserDetails userDetails,
             @RequestParam(required = false) String estado) {
@@ -64,7 +62,6 @@ public class MadreController {
     }
 
     @GetMapping("/{id}")
-    @Transactional(readOnly = true)
     public ResponseEntity<Madre> getMadreById(
             @PathVariable Long id,
             @AuthenticationPrincipal UserDetails userDetails) {
@@ -85,7 +82,6 @@ public class MadreController {
     }
 
     @PostMapping
-    @Transactional
     public ResponseEntity<?> crearMadre(
             @RequestBody Madre madre,
             @AuthenticationPrincipal UserDetails userDetails) {
@@ -109,7 +105,6 @@ public class MadreController {
     }
 
     @PutMapping("/{id}")
-    @Transactional
     public ResponseEntity<Madre> actualizarMadre(
             @PathVariable Long id,
             @RequestBody Madre madre,

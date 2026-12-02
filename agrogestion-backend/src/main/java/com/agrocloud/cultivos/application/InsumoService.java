@@ -13,10 +13,9 @@ import com.agrocloud.core.inventory.domain.Insumo;
 import com.agrocloud.core.domain.User;
 import com.agrocloud.model.enums.RolEmpresa;
 import com.agrocloud.core.security.ServicioSeguridadContexto;
+import com.agrocloud.core.application.port.ConsultaInsumo;
 import com.agrocloud.cultivos.util.MapeadorInsumo;
-import com.agrocloud.core.inventory.infrastructure.InsumoRepository;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,8 +30,7 @@ import java.util.stream.Collectors;
 public class InsumoService {
 
     @Autowired
-    @Qualifier("insumoRepositoryInventario")
-        private InsumoRepository insumoRepository;
+    private ConsultaInsumo consultaInsumo;
 
     @Autowired
     private InventoryService inventoryService;
@@ -46,17 +44,17 @@ public class InsumoService {
 
     // Obtener todos los insumos (público)
     public List<Insumo> getAllInsumos() {
-        return insumoRepository.findAll();
+        return consultaInsumo.todos();
     }
 
     // Obtener insumo por ID (público)
     public Insumo getInsumoById(Long id) {
-        return insumoRepository.findById(id).orElse(null);
+        return consultaInsumo.porId(id).orElse(null);
     }
 
     // Obtener insumos con stock bajo (público)
     public List<Insumo> getInsumosStockBajo() {
-        return insumoRepository.findAll().stream()
+        return consultaInsumo.todos().stream()
                 .filter(insumo -> insumo.getStockActual().compareTo(insumo.getStockMinimo()) <= 0)
                 .toList();
     }
@@ -82,7 +80,7 @@ public class InsumoService {
         if (empresaId == null) {
             return java.util.Collections.emptyList();
         }
-        List<Object[]> filas = insumoRepository.listarFilasPorEmpresa(empresaId);
+        List<Object[]> filas = consultaInsumo.filasPorEmpresa(empresaId);
         if (filas == null || filas.isEmpty()) {
             return java.util.Collections.emptyList();
         }
@@ -106,12 +104,12 @@ public class InsumoService {
     private List<Insumo> listarEntidadesAccesibles(User user) {
         Long empresaId = resolverEmpresaId(user);
         if (empresaId != null) {
-            return insumoRepository.findByEmpresaIdAndActivoTrue(empresaId);
+            return consultaInsumo.activosPorEmpresa(empresaId);
         }
         if (user.isSuperAdmin()) {
-            return insumoRepository.findByActivoTrue();
+            return consultaInsumo.activos();
         }
-        return insumoRepository.findAccessibleByUser(user);
+        return consultaInsumo.accesiblesPorUsuario(user);
     }
 
     private Long resolverEmpresaId(User user) {
@@ -131,9 +129,17 @@ public class InsumoService {
         return empresa != null ? empresa.getId() : null;
     }
 
+    private Empresa empresaDeAlta(User user) {
+        try {
+            return servicioSeguridadContexto.obtenerEmpresaActual();
+        } catch (RuntimeException ex) {
+            return user.getEmpresa();
+        }
+    }
+
     // Obtener insumo por ID (con validación de acceso)
     public Optional<Insumo> getInsumoById(Long id, User user) {
-        Optional<Insumo> insumo = insumoRepository.findById(id);
+        Optional<Insumo> insumo = consultaInsumo.porId(id);
         
         if (insumo.isPresent()) {
             Insumo i = insumo.get();
@@ -148,16 +154,16 @@ public class InsumoService {
     // Crear nuevo insumo
     public Insumo createInsumo(Insumo insumo, User user) {
         insumo.setUser(user);
-        // Asignar la empresa del usuario al insumo
-        if (user.getEmpresa() != null) {
-            insumo.setEmpresa(user.getEmpresa());
+        Empresa empresa = empresaDeAlta(user);
+        if (empresa != null) {
+            insumo.setEmpresa(empresa);
         }
-        return insumoRepository.save(insumo);
+        return consultaInsumo.guardar(insumo);
     }
 
     // Actualizar insumo (con validación de acceso)
     public Optional<Insumo> updateInsumo(Long id, Insumo insumoData, User user) {
-        Optional<Insumo> existingInsumo = insumoRepository.findById(id);
+        Optional<Insumo> existingInsumo = consultaInsumo.porId(id);
         
         if (existingInsumo.isPresent()) {
             Insumo insumo = existingInsumo.get();
@@ -186,7 +192,7 @@ public class InsumoService {
                 insumo.setDosisMaximaPorHa(insumoData.getDosisMaximaPorHa());
                 insumo.setUnidadDosis(insumoData.getUnidadDosis());
                 
-                return Optional.of(insumoRepository.save(insumo));
+                return Optional.of(consultaInsumo.guardar(insumo));
             }
         }
         
@@ -195,13 +201,13 @@ public class InsumoService {
 
     // Eliminar insumo lógicamente (con validación de acceso)
     public boolean deleteInsumo(Long id, User user) {
-        Optional<Insumo> insumo = insumoRepository.findById(id);
+        Optional<Insumo> insumo = consultaInsumo.porId(id);
         
         if (insumo.isPresent()) {
             Insumo i = insumo.get();
             if (user.isAdmin() || user.canAccessUser(i.getUser())) {
                 i.setActivo(false);
-                insumoRepository.save(i);
+                consultaInsumo.guardar(i);
                 return true;
             }
         }
@@ -215,9 +221,9 @@ public class InsumoService {
             return false;
         }
         
-        Optional<Insumo> insumo = insumoRepository.findById(id);
+        Optional<Insumo> insumo = consultaInsumo.porId(id);
         if (insumo.isPresent()) {
-            insumoRepository.delete(insumo.get());
+            consultaInsumo.eliminar(insumo.get());
             return true;
         }
         
@@ -228,12 +234,12 @@ public class InsumoService {
     public List<Insumo> searchInsumoByName(String nombre, User user) {
         if (user.isAdmin() || user.tieneRolEnEmpresa(RolEmpresa.JEFE_CAMPO)) {
             // Admin busca en todos los insumos
-            return insumoRepository.findAll().stream()
+            return consultaInsumo.todos().stream()
                     .filter(i -> i.getNombre().toLowerCase().contains(nombre.toLowerCase()))
                     .toList();
         } else {
             // Usuario busca solo en sus insumos accesibles
-            return insumoRepository.findAccessibleByUser(user).stream()
+            return consultaInsumo.accesiblesPorUsuario(user).stream()
                     .filter(i -> i.getNombre().toLowerCase().contains(nombre.toLowerCase()))
                     .toList();
         }
@@ -242,11 +248,11 @@ public class InsumoService {
     // Obtener insumos con stock bajo por usuario
     public List<Insumo> getInsumosStockBajo(User user) {
         if (user.isAdmin() || user.tieneRolEnEmpresa(RolEmpresa.JEFE_CAMPO)) {
-            return insumoRepository.findAll().stream()
+            return consultaInsumo.todos().stream()
                     .filter(Insumo::isStockBajo)
                     .toList();
         } else {
-            return insumoRepository.findStockBajoByUserId(user.getId());
+            return consultaInsumo.stockBajoPorUsuario(user.getId());
         }
     }
 
@@ -254,11 +260,11 @@ public class InsumoService {
     public List<Insumo> getInsumosProximosAVencer(User user) {
         LocalDate proximoMes = LocalDate.now().plusMonths(1);
         if (user.isAdmin() || user.tieneRolEnEmpresa(RolEmpresa.JEFE_CAMPO)) {
-            return insumoRepository.findAll().stream()
+            return consultaInsumo.todos().stream()
                     .filter(i -> i.estaPorVencer())
                     .toList();
         } else {
-            return insumoRepository.findProximosAVencerByUserId(user.getId(), proximoMes);
+            return consultaInsumo.proximosAVencerPorUsuario(user.getId(), proximoMes);
         }
     }
 
@@ -283,7 +289,7 @@ public class InsumoService {
      * @return Resultado de la validación con mensaje descriptivo
      */
     public StockValidationResult validarStockDisponible(Long insumoId, java.math.BigDecimal cantidadRequerida) {
-        Optional<Insumo> insumoOpt = insumoRepository.findById(insumoId);
+        Optional<Insumo> insumoOpt = consultaInsumo.porId(insumoId);
         
         if (!insumoOpt.isPresent()) {
             return new StockValidationResult(false, "Insumo no encontrado", java.math.BigDecimal.ZERO);
@@ -323,7 +329,7 @@ public class InsumoService {
             Long insumoId, 
             java.math.BigDecimal cantidadesYaAsignadas) {
         
-        Optional<Insumo> insumoOpt = insumoRepository.findById(insumoId);
+        Optional<Insumo> insumoOpt = consultaInsumo.porId(insumoId);
         
         if (!insumoOpt.isPresent()) {
             return java.math.BigDecimal.ZERO;
@@ -435,10 +441,10 @@ public class InsumoService {
         insumo.setProveedor(request.getProveedor());
         insumo.setFechaVencimiento(request.getFechaVencimiento());
         insumo.setUser(user);
-        insumo.setEmpresa(user.getEmpresa());
+        insumo.setEmpresa(empresaDeAlta(user));
         insumo.setActivo(true);
         
-        Insumo savedInsumo = insumoRepository.save(insumo);
+        Insumo savedInsumo = consultaInsumo.guardar(insumo);
         System.out.println("[INSUMO_SERVICE] Insumo creado: " + savedInsumo.getId());
         
         // 2. Crear las dosis si se proporcionaron
@@ -468,7 +474,7 @@ public class InsumoService {
         System.out.println("[INSUMO_SERVICE] Actualizando insumo con dosis: " + id);
         
         // 1. Obtener el insumo existente
-        Insumo insumo = insumoRepository.findById(id)
+        Insumo insumo = consultaInsumo.porId(id)
                 .orElseThrow(() -> new RuntimeException("Insumo no encontrado con ID: " + id));
         
         // 2. Actualizar los campos del insumo
@@ -482,7 +488,7 @@ public class InsumoService {
         insumo.setProveedor(request.getProveedor());
         insumo.setFechaVencimiento(request.getFechaVencimiento());
         
-        Insumo savedInsumo = insumoRepository.save(insumo);
+        Insumo savedInsumo = consultaInsumo.guardar(insumo);
         
         // 3. Eliminar dosis existentes
         List<DosisAplicacion> dosisExistentes = dosisAplicacionRepository.findByInsumo(insumo);
@@ -513,7 +519,7 @@ public class InsumoService {
      * Obtener un insumo con sus dosis de aplicación
      */
     public InsumoConDosisDTO getInsumoConDosis(Long id) {
-        Insumo insumo = insumoRepository.findById(id)
+        Insumo insumo = consultaInsumo.porId(id)
                 .orElseThrow(() -> new RuntimeException("Insumo no encontrado con ID: " + id));
         
         return convertToInsumoConDosisDTO(insumo);
@@ -523,7 +529,7 @@ public class InsumoService {
      * Verificar si un insumo tiene dosis configuradas
      */
     public boolean tieneDosisConfiguradas(Long insumoId) {
-        Insumo insumo = insumoRepository.findById(insumoId)
+        Insumo insumo = consultaInsumo.porId(insumoId)
                 .orElseThrow(() -> new RuntimeException("Insumo no encontrado con ID: " + insumoId));
         
         long count = dosisAplicacionRepository.countByInsumoAndActivoTrue(insumo);
@@ -616,14 +622,14 @@ public class InsumoService {
         insumo.setDosisMaximaPorHa(insumoDTO.getDosisMaximaPorHa());
         insumo.setUnidadDosis(insumoDTO.getUnidadDosis());
         
-        return insumoRepository.save(insumo);
+        return consultaInsumo.guardar(insumo);
     }
 
     /**
      * Actualizar insumo desde DTO
      */
     public Insumo actualizarInsumo(Long id, InsumoDTO insumoDTO) {
-        Insumo insumo = insumoRepository.findById(id)
+        Insumo insumo = consultaInsumo.porId(id)
             .orElseThrow(() -> new RuntimeException("Insumo no encontrado"));
         
         insumo.setNombre(insumoDTO.getNombre());
@@ -648,25 +654,25 @@ public class InsumoService {
         insumo.setDosisMaximaPorHa(insumoDTO.getDosisMaximaPorHa());
         insumo.setUnidadDosis(insumoDTO.getUnidadDosis());
         
-        return insumoRepository.save(insumo);
+        return consultaInsumo.guardar(insumo);
     }
 
     /**
      * Eliminar insumo (lógica)
      */
     public void eliminarInsumo(Long id) {
-        Insumo insumo = insumoRepository.findById(id)
+        Insumo insumo = consultaInsumo.porId(id)
             .orElseThrow(() -> new RuntimeException("Insumo no encontrado"));
         
         insumo.setActivo(false);
-        insumoRepository.save(insumo);
+        consultaInsumo.guardar(insumo);
     }
 
     /**
      * Obtener todos los insumos como DTO
      */
     public List<InsumoDTO> obtenerTodosLosInsumos() {
-        return insumoRepository.findAll().stream()
+        return consultaInsumo.todos().stream()
             .map(this::convertirInsumoADTO)
             .collect(Collectors.toList());
     }
@@ -675,7 +681,7 @@ public class InsumoService {
      * Obtener insumo por ID como DTO
      */
     public InsumoDTO obtenerInsumoPorId(Long id) {
-        Insumo insumo = insumoRepository.findById(id)
+        Insumo insumo = consultaInsumo.porId(id)
             .orElseThrow(() -> new RuntimeException("Insumo no encontrado"));
         
         return convertirInsumoADTO(insumo);

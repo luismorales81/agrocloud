@@ -5,9 +5,8 @@ import com.agrocloud.cultivos.domain.DosisAplicacion;
 import com.agrocloud.core.inventory.domain.Insumo;
 import com.agrocloud.model.enums.TipoAplicacion;
 import com.agrocloud.cultivos.infrastructure.DosisAplicacionRepository;
-import com.agrocloud.core.inventory.infrastructure.InsumoRepository;
+import com.agrocloud.core.application.port.ConsultaInsumo;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,14 +22,13 @@ public class DosisAplicacionService {
     private DosisAplicacionRepository dosisAplicacionRepository;
 
     @Autowired
-    @Qualifier("insumoRepositoryInventario")
-        private InsumoRepository insumoRepository;
+    private ConsultaInsumo consultaInsumo;
 
     /**
      * Obtener todas las dosis de aplicación de un insumo
      */
     public List<DosisAplicacionDTO> getDosisByInsumo(Long insumoId) {
-        Insumo insumo = insumoRepository.findById(insumoId)
+        Insumo insumo = consultaInsumo.porId(insumoId)
                 .orElseThrow(() -> new RuntimeException("Insumo no encontrado con ID: " + insumoId));
         
         List<DosisAplicacion> dosis = dosisAplicacionRepository.findByInsumoAndActivoTrue(insumo);
@@ -43,7 +41,7 @@ public class DosisAplicacionService {
      * Obtener una dosis específica por insumo y tipo de aplicación
      */
     public Optional<DosisAplicacionDTO> getDosisByInsumoAndTipo(Long insumoId, TipoAplicacion tipoAplicacion) {
-        Insumo insumo = insumoRepository.findById(insumoId)
+        Insumo insumo = consultaInsumo.porId(insumoId)
                 .orElseThrow(() -> new RuntimeException("Insumo no encontrado con ID: " + insumoId));
         
         Optional<DosisAplicacion> dosis = dosisAplicacionRepository.findByInsumoAndTipoAplicacionAndActivoTrue(insumo, tipoAplicacion);
@@ -54,7 +52,7 @@ public class DosisAplicacionService {
      * Crear una nueva dosis de aplicación
      */
     public DosisAplicacionDTO createDosis(DosisAplicacionDTO dto) {
-        Insumo insumo = insumoRepository.findById(dto.getInsumoId())
+        Insumo insumo = consultaInsumo.porId(dto.getInsumoId())
                 .orElseThrow(() -> new RuntimeException("Insumo no encontrado con ID: " + dto.getInsumoId()));
         
         // Verificar si ya existe una dosis para este insumo y tipo de aplicación
@@ -108,7 +106,7 @@ public class DosisAplicacionService {
      * Sugerir dosis por defecto si no existe configuración
      */
     public DosisAplicacionDTO sugerirDosis(Long insumoId, TipoAplicacion tipoAplicacion) {
-        Insumo insumo = insumoRepository.findById(insumoId)
+        Insumo insumo = consultaInsumo.porId(insumoId)
                 .orElseThrow(() -> new RuntimeException("Insumo no encontrado con ID: " + insumoId));
         
         // Buscar si ya existe una dosis configurada

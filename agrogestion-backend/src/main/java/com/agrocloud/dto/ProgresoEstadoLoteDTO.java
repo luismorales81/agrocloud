@@ -72,6 +72,7 @@ public class ProgresoEstadoLoteDTO {
         private String tipoLabor;
         private String nombreTarea;
         private boolean esObligatoria;
+        private boolean esHito;
         private boolean completada;
 
         public String getTipoLabor() { return tipoLabor; }
@@ -80,6 +81,8 @@ public class ProgresoEstadoLoteDTO {
         public void setNombreTarea(String nombreTarea) { this.nombreTarea = nombreTarea; }
         public boolean isEsObligatoria() { return esObligatoria; }
         public void setEsObligatoria(boolean esObligatoria) { this.esObligatoria = esObligatoria; }
+        public boolean isEsHito() { return esHito; }
+        public void setEsHito(boolean esHito) { this.esHito = esHito; }
         public boolean isCompletada() { return completada; }
         public void setCompletada(boolean completada) { this.completada = completada; }
     }

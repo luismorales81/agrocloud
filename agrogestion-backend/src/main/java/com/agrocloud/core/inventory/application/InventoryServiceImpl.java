@@ -4,7 +4,7 @@ import com.agrocloud.core.inventory.domain.InventoryOrigin;
 import com.agrocloud.core.inventory.domain.InventoryResult;
 import com.agrocloud.core.inventory.domain.MovimientoInventarioDTO;
 import com.agrocloud.core.inventory.domain.ProductoInfo;
-import com.agrocloud.core.infrastructure.UserRepository;
+import com.agrocloud.core.application.port.ConsultaUsuario;
 import com.agrocloud.core.inventory.domain.InventarioGrano;
 import com.agrocloud.core.inventory.domain.Insumo;
 import com.agrocloud.core.inventory.domain.InsumoCompuesto;
@@ -35,19 +35,19 @@ public class InventoryServiceImpl implements InventoryService {
     private final InsumoCompuestoRepository insumoCompuestoRepository;
     private final InventarioGranoRepository inventarioGranoRepository;
     private final MovimientoInventarioRepository movimientoInventarioRepository;
-    private final UserRepository userRepository;
+    private final ConsultaUsuario consultaUsuario;
 
     public InventoryServiceImpl(
             @Qualifier("insumoRepositoryInventario") InsumoRepository insumoRepository,
             @Qualifier("insumoCompuestoRepositoryInventario") InsumoCompuestoRepository insumoCompuestoRepository,
             @Qualifier("inventarioGranoRepositoryInventario") InventarioGranoRepository inventarioGranoRepository,
             @Qualifier("movimientoInventarioRepositoryInventario") MovimientoInventarioRepository movimientoInventarioRepository,
-            @Qualifier("userRepositoryCore") UserRepository userRepository) {
+            ConsultaUsuario consultaUsuario) {
         this.insumoRepository = insumoRepository;
         this.insumoCompuestoRepository = insumoCompuestoRepository;
         this.inventarioGranoRepository = inventarioGranoRepository;
         this.movimientoInventarioRepository = movimientoInventarioRepository;
-        this.userRepository = userRepository;
+        this.consultaUsuario = consultaUsuario;
     }
 
     @Override
@@ -435,7 +435,7 @@ public class InventoryServiceImpl implements InventoryService {
         m.setOrigen(origen != null ? origen.name() : null);
         m.setReferenciaId(referenciaId);
         if (usuarioId != null) {
-            userRepository.findById(usuarioId).ifPresent(m::setUsuario);
+            consultaUsuario.porId(usuarioId).ifPresent(m::setUsuario);
         }
         // saveAndFlush para forzar el INSERT inmediato: si hay fallo de esquema, FK o constraint,
         // la excepción SQL real se verá aquí en vez del AssertionFailure posterior

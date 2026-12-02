@@ -4,7 +4,7 @@ import Input from './ui/Input';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/Card';
 import Badge from './ui/Badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/Select';
-import { camposService, insumosService, egresosService, economiaService, mensajeEconomia } from '../services/apiServices';
+import { camposService, insumosService, ingresosService, egresosService, economiaService, mensajeEconomia } from '../services/apiServices';
 import { haySesionActiva } from '../services/api';
 import PermissionGate from './PermissionGate';
 import { Icon } from '../core/components/Icon';

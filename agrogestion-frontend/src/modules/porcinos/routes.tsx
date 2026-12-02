@@ -201,6 +201,11 @@ export const porcinosRoutes: ModuleRoute[] = [
     name: 'Períodos de gestión',
     component: envolverSiModuloPorcinosHabilitado(GestionPeriodosScreen),
   },
+  {
+    path: '/porcinos/ayuda',
+    name: 'Ayuda',
+    component: envolverSiModuloPorcinosHabilitado(AyudaPorcinosScreen),
+  },
 
   // —— Redirects legacy ——
   {
@@ -250,5 +255,4 @@ export const porcinosRoutes: ModuleRoute[] = [
   rutaLegacy('/porcinos/inventario', 'Inventario', InventarioPorcinosScreen, ['canViewInventarioPorcinos']),
   rutaLegacy('/porcinos/configuracion', 'Configuración', ConfiguracionesScreen, ['canManageConfiguracionesPorcinos']),
   rutaLegacy('/porcinos/reportes-legacy', 'Reportes legacy', ReportesPorcinosScreenLegacy, ['canViewReportesPorcinos']),
-  rutaLegacy('/porcinos/ayuda', 'Ayuda', AyudaPorcinosScreen, ['canViewPorcinos']),
 ];

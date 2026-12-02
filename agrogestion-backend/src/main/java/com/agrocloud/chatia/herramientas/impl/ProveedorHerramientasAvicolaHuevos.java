@@ -2,9 +2,8 @@ package com.agrocloud.chatia.herramientas.impl;
 
 import com.agrocloud.avicola.huevos.model.entity.AvicolaHuevoLote;
 import com.agrocloud.avicola.huevos.model.entity.AvicolaHuevoProduccionDiaria;
-import com.agrocloud.avicola.huevos.repository.AvicolaHuevoLoteRepository;
-import com.agrocloud.avicola.huevos.repository.AvicolaHuevoProduccionDiariaRepository;
 import com.agrocloud.chatia.herramientas.*;
+import com.agrocloud.core.application.port.ConsultaHuevosChat;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
@@ -14,14 +13,10 @@ import java.util.stream.Collectors;
 @Component
 public class ProveedorHerramientasAvicolaHuevos implements ProveedorHerramientasChatIa {
 
-    private final AvicolaHuevoLoteRepository loteRepository;
-    private final AvicolaHuevoProduccionDiariaRepository produccionRepository;
+    private final ConsultaHuevosChat consultaHuevosChat;
 
-    public ProveedorHerramientasAvicolaHuevos(
-            AvicolaHuevoLoteRepository loteRepository,
-            AvicolaHuevoProduccionDiariaRepository produccionRepository) {
-        this.loteRepository = loteRepository;
-        this.produccionRepository = produccionRepository;
+    public ProveedorHerramientasAvicolaHuevos(ConsultaHuevosChat consultaHuevosChat) {
+        this.consultaHuevosChat = consultaHuevosChat;
     }
 
     @Override
@@ -46,7 +41,7 @@ public class ProveedorHerramientasAvicolaHuevos implements ProveedorHerramientas
 
     private List<Map<String, Object>> listarLotes(ContextoConsultaChatIa ctx, Map<String, Object> args) {
         int limite = HerramientasUtil.resolverLimite(args);
-        return loteRepository.listarPorEmpresaId(ctx.getEmpresaId()).stream()
+        return consultaHuevosChat.lotesPorEmpresa(ctx.getEmpresaId()).stream()
                 .limit(limite)
                 .map(l -> {
                     Map<String, Object> m = new LinkedHashMap<>();
@@ -65,13 +60,13 @@ public class ProveedorHerramientasAvicolaHuevos implements ProveedorHerramientas
         List<AvicolaHuevoProduccionDiaria> registros = new ArrayList<>();
         if (lote != null) {
             if (desde != null && hasta != null) {
-                registros.addAll(produccionRepository.listarPorLoteYEmpresaEnRango(lote.getId(), ctx.getEmpresaId(), desde, hasta));
+                registros.addAll(consultaHuevosChat.produccionPorLoteEnRango(lote.getId(), ctx.getEmpresaId(), desde, hasta));
             } else {
-                registros.addAll(produccionRepository.listarPorLoteIdYEmpresaId(lote.getId(), ctx.getEmpresaId()));
+                registros.addAll(consultaHuevosChat.produccionPorLote(lote.getId(), ctx.getEmpresaId()));
             }
         } else {
-            for (AvicolaHuevoLote l : loteRepository.listarPorEmpresaId(ctx.getEmpresaId())) {
-                registros.addAll(produccionRepository.listarPorLoteIdYEmpresaId(l.getId(), ctx.getEmpresaId()));
+            for (AvicolaHuevoLote l : consultaHuevosChat.lotesPorEmpresa(ctx.getEmpresaId())) {
+                registros.addAll(consultaHuevosChat.produccionPorLote(l.getId(), ctx.getEmpresaId()));
             }
             registros.sort(Comparator.comparing(AvicolaHuevoProduccionDiaria::getFecha, Comparator.nullsLast(Comparator.reverseOrder())));
         }
@@ -93,7 +88,7 @@ public class ProveedorHerramientasAvicolaHuevos implements ProveedorHerramientas
         if (nombre == null || nombre.isBlank()) {
             return null;
         }
-        return loteRepository.listarPorEmpresaId(ctx.getEmpresaId()).stream()
+        return consultaHuevosChat.lotesPorEmpresa(ctx.getEmpresaId()).stream()
                 .filter(l -> l.getNombre() != null && (l.getNombre().equalsIgnoreCase(nombre)
                         || l.getNombre().toLowerCase().contains(nombre.toLowerCase())
                         || String.valueOf(l.getId()).equals(nombre)))

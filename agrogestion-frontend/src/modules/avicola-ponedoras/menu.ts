@@ -39,4 +39,10 @@ export const avicolaPonedorasMenu: MenuItem[] = [
     icono: 'CalendarDays',
     ruta: '/avicola-ponedoras/configuracion/periodos',
   },
+  {
+    id: 'ayuda',
+    nombre: 'Ayuda',
+    icono: 'Book',
+    ruta: '/avicola-ponedoras/ayuda',
+  },
 ];

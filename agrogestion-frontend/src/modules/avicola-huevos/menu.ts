@@ -58,4 +58,10 @@ export const avicolaHuevosMenu: MenuItem[] = [
     icono: 'CalendarDays',
     ruta: '/avicola-huevos/configuracion/periodos',
   },
+  {
+    id: 'ayuda',
+    nombre: 'Ayuda',
+    icono: 'Book',
+    ruta: '/avicola-huevos/ayuda',
+  },
 ];

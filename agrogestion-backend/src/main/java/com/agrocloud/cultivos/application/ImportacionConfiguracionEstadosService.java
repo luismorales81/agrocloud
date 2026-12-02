@@ -436,6 +436,9 @@ public class ImportacionConfiguracionEstadosService {
             tarea.setNombreTarea(nombreTarea);
             tarea.setDescripcion(obtenerCeldaString(row, columnas.get("descripcion")));
             tarea.setEsObligatoria(parsearBooleano(obtenerCeldaString(row, columnas.get("es_obligatoria"))));
+            if (columnas.containsKey("es_hito")) {
+                tarea.setEsHito(parsearBooleano(obtenerCeldaString(row, columnas.get("es_hito"))));
+            }
             Integer orden = obtenerCeldaInt(row, columnas.get("orden"));
             tarea.setOrden(orden != null ? orden : ordenTarea++);
             tarea.setActivo(true);

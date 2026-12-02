@@ -16,7 +16,6 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
@@ -57,7 +56,6 @@ public class ReportesPorcinoController {
     // ============================================================================
 
     @GetMapping("/reproductivo")
-    @Transactional(readOnly = true)
     public ResponseEntity<Map<String, Object>> obtenerReporteReproductivo(
             @RequestParam(required = false) String fechaInicio,
             @RequestParam(required = false) String fechaFin,
@@ -79,7 +77,6 @@ public class ReportesPorcinoController {
     }
 
     @GetMapping("/mortalidad")
-    @Transactional(readOnly = true)
     public ResponseEntity<Map<String, Object>> obtenerReporteMortalidad(
             @RequestParam(required = false) String fechaInicio,
             @RequestParam(required = false) String fechaFin,
@@ -101,7 +98,6 @@ public class ReportesPorcinoController {
     }
 
     @GetMapping("/productivo")
-    @Transactional(readOnly = true)
     public ResponseEntity<Map<String, Object>> obtenerReporteProductivo(
             @RequestParam(required = false) String fechaInicio,
             @RequestParam(required = false) String fechaFin,
@@ -122,7 +118,6 @@ public class ReportesPorcinoController {
     }
 
     @GetMapping("/alimentacion")
-    @Transactional(readOnly = true)
     public ResponseEntity<Map<String, Object>> obtenerReporteAlimentacion(
             @RequestParam(required = false) String fechaInicio,
             @RequestParam(required = false) String fechaFin,
@@ -144,7 +139,6 @@ public class ReportesPorcinoController {
     }
 
     @GetMapping("/economico")
-    @Transactional(readOnly = true)
     public ResponseEntity<Map<String, Object>> obtenerReporteEconomico(
             @RequestParam(required = false) String fechaInicio,
             @RequestParam(required = false) String fechaFin,
@@ -166,7 +160,6 @@ public class ReportesPorcinoController {
     }
 
     @GetMapping("/inventario")
-    @Transactional(readOnly = true)
     public ResponseEntity<Map<String, Object>> obtenerReporteInventario(
             @RequestParam(required = false) String fechaInicio,
             @RequestParam(required = false) String fechaFin,
@@ -187,7 +180,6 @@ public class ReportesPorcinoController {
     }
 
     @GetMapping("/sanitario")
-    @Transactional(readOnly = true)
     public ResponseEntity<Map<String, Object>> obtenerReporteSanitario(
             @RequestParam(required = false) String fechaInicio,
             @RequestParam(required = false) String fechaFin,
@@ -209,7 +201,6 @@ public class ReportesPorcinoController {
     }
 
     @GetMapping("/ventas")
-    @Transactional(readOnly = true)
     public ResponseEntity<Map<String, Object>> obtenerReporteVentas(
             @RequestParam(required = false) String fechaInicio,
             @RequestParam(required = false) String fechaFin,
@@ -235,7 +226,6 @@ public class ReportesPorcinoController {
     // ============================================================================
 
     @GetMapping("/reproductivo/excel")
-    @Transactional(readOnly = true)
     public ResponseEntity<byte[]> exportarReporteReproductivoExcel(
             @RequestParam(required = false) String fechaInicio,
             @RequestParam(required = false) String fechaFin,
@@ -264,7 +254,6 @@ public class ReportesPorcinoController {
     }
 
     @GetMapping("/mortalidad/excel")
-    @Transactional(readOnly = true)
     public ResponseEntity<byte[]> exportarReporteMortalidadExcel(
             @RequestParam(required = false) String fechaInicio,
             @RequestParam(required = false) String fechaFin,
@@ -293,7 +282,6 @@ public class ReportesPorcinoController {
     }
 
     @GetMapping("/productivo/excel")
-    @Transactional(readOnly = true)
     public ResponseEntity<byte[]> exportarReporteProductivoExcel(
             @RequestParam(required = false) String fechaInicio,
             @RequestParam(required = false) String fechaFin,
@@ -321,7 +309,6 @@ public class ReportesPorcinoController {
     }
 
     @GetMapping("/alimentacion/excel")
-    @Transactional(readOnly = true)
     public ResponseEntity<byte[]> exportarReporteAlimentacionExcel(
             @RequestParam(required = false) String fechaInicio,
             @RequestParam(required = false) String fechaFin,
@@ -350,7 +337,6 @@ public class ReportesPorcinoController {
     }
 
     @GetMapping("/economico/excel")
-    @Transactional(readOnly = true)
     public ResponseEntity<byte[]> exportarReporteEconomicoExcel(
             @RequestParam(required = false) String fechaInicio,
             @RequestParam(required = false) String fechaFin,
@@ -379,7 +365,6 @@ public class ReportesPorcinoController {
     }
 
     @GetMapping("/inventario/excel")
-    @Transactional(readOnly = true)
     public ResponseEntity<byte[]> exportarReporteInventarioExcel(
             @RequestParam(required = false) String fechaInicio,
             @RequestParam(required = false) String fechaFin,
@@ -407,7 +392,6 @@ public class ReportesPorcinoController {
     }
 
     @GetMapping("/sanitario/excel")
-    @Transactional(readOnly = true)
     public ResponseEntity<byte[]> exportarReporteSanitarioExcel(
             @RequestParam(required = false) String fechaInicio,
             @RequestParam(required = false) String fechaFin,
@@ -436,7 +420,6 @@ public class ReportesPorcinoController {
     }
 
     @GetMapping("/ventas/excel")
-    @Transactional(readOnly = true)
     public ResponseEntity<byte[]> exportarReporteVentasExcel(
             @RequestParam(required = false) String fechaInicio,
             @RequestParam(required = false) String fechaFin,
@@ -821,7 +804,6 @@ public class ReportesPorcinoController {
      * Verifica fechas, estados y consistencia de datos segÃºn parÃ¡metros productivos
      */
     @GetMapping("/validar-ciclo-productivo")
-    @Transactional(readOnly = true)
     public ResponseEntity<Map<String, Object>> validarCicloProductivo(
             @AuthenticationPrincipal UserDetails userDetails) {
         try {

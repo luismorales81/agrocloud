@@ -15,10 +15,13 @@ import com.agrocloud.cultivos.infrastructure.LaborRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.agrocloud.cultivos.domain.ModoAvanceEstado;
+
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
-import java.util.Comparator;
 
 /**
  * Actualiza el estado del lote de forma derivada.
@@ -61,9 +64,11 @@ public class EstadoLoteUpdater {
             List<EstadoLoteConfig> estadosConfig = configuracionEstadosService.obtenerEstadosPorTipoCultivo(tipoCultivoId, empresaId);
             Optional<EstadoLoteConfig> estadoConfigOpt = EstadoLoteConfigCalculator.calcularEstadoConfigurado(lote, labores, cosechaVigente, estadosConfig);
             if (estadoConfigOpt.isPresent()) {
-                EstadoLoteConfig estadoBase = estadoConfigOpt.get();
-                EstadoLoteConfig nuevo = considerarTransicionPorTareasCompletadas(
-                    estadoBase, labores, tipoCultivoId, empresaId);
+                if (debeConservarEstadoFijado(lote, labores, cosechaVigente)) {
+                    return;
+                }
+                EstadoLoteConfig nuevo = resolverPorModo(
+                        lote, estadoConfigOpt.get(), estadosConfig, labores, tipoCultivoId, empresaId);
                 boolean cambia = lote.getEstadoConfigurado() == null
                         || !nuevo.getId().equals(lote.getEstadoConfigurado().getId());
                 if (cambia) {
@@ -71,6 +76,9 @@ public class EstadoLoteUpdater {
                     lote.setEstado(MapeadorEstadoLoteConfig.mapearAEnum(nuevo));
                     lote.setFechaUltimoCambioEstado(LocalDateTime.now());
                     lote.setMotivoCambioEstado("Recálculo derivado (config)");
+                }
+                if (cambia || Boolean.TRUE.equals(lote.getEstadoFijadoManualmente())) {
+                    lote.setEstadoFijadoManualmente(false);
                     plotRepository.save(lote);
                 }
                 return;
@@ -79,66 +87,74 @@ public class EstadoLoteUpdater {
 
         // Fallback: enum fijo cuando no hay configuración
         EstadoLote nuevoEstado = EstadoLoteCalculator.calcularEstado(lote, labores, cosechaVigente);
-        if (nuevoEstado.equals(lote.getEstado()) && lote.getEstadoConfigurado() == null) {
+        if (Boolean.TRUE.equals(lote.getEstadoFijadoManualmente())
+                && !hayEventoPosteriorAlFijado(lote, labores, cosechaVigente)) {
             return;
         }
-        lote.setEstadoConfigurado(null);
-        lote.setEstado(nuevoEstado);
-        lote.setFechaUltimoCambioEstado(LocalDateTime.now());
-        lote.setMotivoCambioEstado("Recálculo derivado");
+        boolean cambiaEnum = !nuevoEstado.equals(lote.getEstado()) || lote.getEstadoConfigurado() != null;
+        if (!cambiaEnum && !Boolean.TRUE.equals(lote.getEstadoFijadoManualmente())) {
+            return;
+        }
+        if (cambiaEnum) {
+            lote.setEstadoConfigurado(null);
+            lote.setEstado(nuevoEstado);
+            lote.setFechaUltimoCambioEstado(LocalDateTime.now());
+            lote.setMotivoCambioEstado("Recálculo derivado");
+        }
+        lote.setEstadoFijadoManualmente(false);
         plotRepository.save(lote);
     }
 
+    private boolean debeConservarEstadoFijado(
+            Plot lote,
+            List<Labor> labores,
+            Optional<HistorialCosecha> cosechaVigente) {
+        return Boolean.TRUE.equals(lote.getEstadoFijadoManualmente())
+                && !hayEventoPosteriorAlFijado(lote, labores, cosechaVigente);
+    }
+
+    private boolean hayEventoPosteriorAlFijado(
+            Plot lote,
+            List<Labor> labores,
+            Optional<HistorialCosecha> cosechaVigente) {
+        LocalDate fechaCosecha = cosechaVigente.map(HistorialCosecha::getFechaCosecha).orElse(null);
+        LocalDate fechaSiembra = ResolutorAvanceEstado.fechaSiembraCompletadaMasReciente(labores).orElse(null);
+        return ResolutorAvanceEstado.hayEventoPosterior(
+                lote.getFechaUltimoCambioEstado(), fechaSiembra, fechaCosecha);
+    }
+
     /**
-     * Si el estado actual tiene tareas configuradas y todas tienen al menos una labor COMPLETADA
-     * en el lote, y existe una transición al siguiente estado, devuelve el estado destino.
-     * En caso contrario devuelve el estado base (calculado por tiempo/cosecha).
+     * El modo del estado persistido decide si entran los días y los hitos.
+     * Una tarea obligatoria que no es hito no abre la transición.
      */
-    private EstadoLoteConfig considerarTransicionPorTareasCompletadas(
-            EstadoLoteConfig estadoBase,
+    private EstadoLoteConfig resolverPorModo(
+            Plot lote,
+            EstadoLoteConfig estadoEvento,
+            List<EstadoLoteConfig> estadosConfig,
             List<Labor> labores,
             Long tipoCultivoId,
             Long empresaId) {
+        ModoAvanceEstado modo = ResolutorAvanceEstado.modoEfectivo(lote.getEstadoConfigurado());
+        boolean haySiembraCompletada = ResolutorAvanceEstado.fechaSiembraCompletadaMasReciente(labores).isPresent();
+        long dias = lote.getFechaSiembra() != null
+                ? ChronoUnit.DAYS.between(lote.getFechaSiembra(), LocalDate.now())
+                : 0;
+        EstadoLoteConfig candidato = ResolutorAvanceEstado.aplicarTiempo(
+                modo, estadoEvento, estadosConfig, dias, haySiembraCompletada);
+        if (candidato == null) {
+            return estadoEvento;
+        }
         List<TareaPorEstadoConfig> tareas = configuracionEstadosService
-            .obtenerTareasPorEstado(estadoBase.getId(), empresaId);
-        if (tareas == null || tareas.isEmpty()) {
-            return estadoBase;
-        }
-        List<TareaPorEstadoConfig> tareasRelevantes = tareas.stream()
-            .filter(t -> Boolean.TRUE.equals(t.getEsObligatoria()))
-            .toList();
-        if (tareasRelevantes.isEmpty()) {
-            tareasRelevantes = tareas;
-        }
-        List<Labor> completadas = labores.stream()
-            .filter(l -> Boolean.TRUE.equals(l.getActivo()))
-            .filter(l -> l.getEstado() == Labor.EstadoLabor.COMPLETADA)
-            .toList();
-        for (TareaPorEstadoConfig tarea : tareasRelevantes) {
-            String tipoTarea = tarea.getTipoLabor();
-            if (tipoTarea == null) continue;
-            boolean hayLaborCompletada = completadas.stream()
-                .anyMatch(l -> l.getTipoLabor() != null
-                    && l.getTipoLabor().name().equalsIgnoreCase(tipoTarea));
-            if (!hayLaborCompletada) {
-                return estadoBase;
-            }
-        }
+                .obtenerTareasPorEstado(candidato.getId(), empresaId);
+        boolean hitosOk = ResolutorAvanceEstado.hitosDelEstadoCumplidos(tareas, labores, lote.getFechaSiembra());
         List<TransicionEstadoConfig> transiciones = configuracionEstadosService
-            .obtenerTransicionesValidasDesdeEstado(estadoBase.getId(), empresaId);
-        if (transiciones == null || transiciones.isEmpty()) {
-            return estadoBase;
+                .obtenerTransicionesValidasDesdeEstado(candidato.getId(), empresaId);
+        if (transiciones != null && tipoCultivoId != null) {
+            transiciones = transiciones.stream()
+                    .filter(t -> t.getTipoCultivoId() == null || tipoCultivoId.equals(t.getTipoCultivoId()))
+                    .toList();
         }
-        List<TransicionEstadoConfig> filtradas = transiciones.stream()
-            .filter(t -> t.getTipoCultivoId() == null || tipoCultivoId != null && t.getTipoCultivoId().equals(tipoCultivoId))
-            .filter(t -> t.getEstadoDestino() != null)
-            .sorted(Comparator.comparing(t -> t.getEstadoDestino().getOrden()))
-            .toList();
-        if (filtradas.isEmpty()) {
-            return estadoBase;
-        }
-        EstadoLoteConfig destino = filtradas.get(0).getEstadoDestino();
-        return destino != null ? destino : estadoBase;
+        return ResolutorAvanceEstado.aplicarHito(modo, candidato, transiciones, hitosOk);
     }
 
     private Long obtenerTipoCultivoId(Plot lote) {

@@ -3,10 +3,8 @@ package com.agrocloud.chatia.herramientas.impl;
 import com.agrocloud.avicola.ponedoras.model.entity.AvicolaPonedorasAmbienteDiario;
 import com.agrocloud.avicola.ponedoras.model.entity.AvicolaPonedorasGalpon;
 import com.agrocloud.avicola.ponedoras.model.entity.AvicolaPonedorasPostura;
-import com.agrocloud.avicola.ponedoras.repository.AvicolaPonedorasAmbienteDiarioRepository;
-import com.agrocloud.avicola.ponedoras.repository.AvicolaPonedorasGalponRepository;
-import com.agrocloud.avicola.ponedoras.repository.AvicolaPonedorasPosturaRepository;
 import com.agrocloud.chatia.herramientas.*;
+import com.agrocloud.core.application.port.ConsultaPonedorasChat;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
@@ -16,17 +14,10 @@ import java.util.stream.Collectors;
 @Component
 public class ProveedorHerramientasAvicolaPonedoras implements ProveedorHerramientasChatIa {
 
-    private final AvicolaPonedorasGalponRepository galponRepository;
-    private final AvicolaPonedorasPosturaRepository posturaRepository;
-    private final AvicolaPonedorasAmbienteDiarioRepository ambienteRepository;
+    private final ConsultaPonedorasChat consultaPonedorasChat;
 
-    public ProveedorHerramientasAvicolaPonedoras(
-            AvicolaPonedorasGalponRepository galponRepository,
-            AvicolaPonedorasPosturaRepository posturaRepository,
-            AvicolaPonedorasAmbienteDiarioRepository ambienteRepository) {
-        this.galponRepository = galponRepository;
-        this.posturaRepository = posturaRepository;
-        this.ambienteRepository = ambienteRepository;
+    public ProveedorHerramientasAvicolaPonedoras(ConsultaPonedorasChat consultaPonedorasChat) {
+        this.consultaPonedorasChat = consultaPonedorasChat;
     }
 
     @Override
@@ -59,7 +50,7 @@ public class ProveedorHerramientasAvicolaPonedoras implements ProveedorHerramien
 
     private List<Map<String, Object>> listarGalpones(ContextoConsultaChatIa ctx, Map<String, Object> args) {
         int limite = HerramientasUtil.resolverLimite(args);
-        return galponRepository.buscarPorEmpresaId(ctx.getEmpresaId()).stream()
+        return consultaPonedorasChat.galponesPorEmpresa(ctx.getEmpresaId()).stream()
                 .limit(limite)
                 .map(g -> {
                     Map<String, Object> m = new LinkedHashMap<>();
@@ -76,10 +67,10 @@ public class ProveedorHerramientasAvicolaPonedoras implements ProveedorHerramien
         AvicolaPonedorasGalpon galpon = resolverGalpon(ctx, args);
         List<AvicolaPonedorasPostura> posturas = new ArrayList<>();
         if (galpon != null) {
-            posturas.addAll(posturaRepository.buscarPorGalponIdYEmpresaId(galpon.getId(), ctx.getEmpresaId()));
+            posturas.addAll(consultaPonedorasChat.posturasPorGalpon(galpon.getId(), ctx.getEmpresaId()));
         } else {
-            for (AvicolaPonedorasGalpon g : galponRepository.buscarPorEmpresaId(ctx.getEmpresaId())) {
-                posturas.addAll(posturaRepository.buscarPorGalponIdYEmpresaId(g.getId(), ctx.getEmpresaId()));
+            for (AvicolaPonedorasGalpon g : consultaPonedorasChat.galponesPorEmpresa(ctx.getEmpresaId())) {
+                posturas.addAll(consultaPonedorasChat.posturasPorGalpon(g.getId(), ctx.getEmpresaId()));
             }
             posturas.sort(Comparator.comparing(AvicolaPonedorasPostura::getFecha, Comparator.nullsLast(Comparator.reverseOrder())));
         }
@@ -106,10 +97,10 @@ public class ProveedorHerramientasAvicolaPonedoras implements ProveedorHerramien
         AvicolaPonedorasGalpon galpon = resolverGalpon(ctx, args);
         List<AvicolaPonedorasAmbienteDiario> registros = new ArrayList<>();
         if (galpon != null) {
-            registros.addAll(ambienteRepository.listarPorGalponYFechas(galpon.getId(), ctx.getEmpresaId(), desde, hasta));
+            registros.addAll(consultaPonedorasChat.ambientePorGalponYFechas(galpon.getId(), ctx.getEmpresaId(), desde, hasta));
         } else {
-            for (AvicolaPonedorasGalpon g : galponRepository.buscarPorEmpresaId(ctx.getEmpresaId())) {
-                registros.addAll(ambienteRepository.listarPorGalponYFechas(g.getId(), ctx.getEmpresaId(), desde, hasta));
+            for (AvicolaPonedorasGalpon g : consultaPonedorasChat.galponesPorEmpresa(ctx.getEmpresaId())) {
+                registros.addAll(consultaPonedorasChat.ambientePorGalponYFechas(g.getId(), ctx.getEmpresaId(), desde, hasta));
             }
             registros.sort(Comparator.comparing(AvicolaPonedorasAmbienteDiario::getFecha, Comparator.nullsLast(Comparator.reverseOrder())));
         }
@@ -128,7 +119,7 @@ public class ProveedorHerramientasAvicolaPonedoras implements ProveedorHerramien
         if (nombre == null || nombre.isBlank()) {
             return null;
         }
-        return galponRepository.buscarPorEmpresaId(ctx.getEmpresaId()).stream()
+        return consultaPonedorasChat.galponesPorEmpresa(ctx.getEmpresaId()).stream()
                 .filter(g -> g.getNombre() != null && (g.getNombre().equalsIgnoreCase(nombre)
                         || g.getNombre().toLowerCase().contains(nombre.toLowerCase())
                         || String.valueOf(g.getId()).equals(nombre)))

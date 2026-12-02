@@ -3,7 +3,7 @@ import com.agrocloud.core.domain.User;
 import com.agrocloud.core.domain.Empresa;
 
 import com.agrocloud.core.application.EmpresaContextService;
-import com.agrocloud.core.infrastructure.EmpresaRepository;
+import com.agrocloud.core.application.port.ConsultaEmpresa;
 import com.agrocloud.cultivos.domain.EstadoLoteConfig;
 import com.agrocloud.cultivos.domain.TareaPorEstadoConfig;
 import com.agrocloud.cultivos.domain.TipoCultivo;
@@ -49,7 +49,7 @@ public class ConfiguracionEstadosService {
     private EmpresaContextService empresaContextService;
 
     @Autowired
-    private EmpresaRepository empresaRepository;
+    private ConsultaEmpresa consultaEmpresa;
 
     @Autowired
     private LaborRepository laborRepository;
@@ -191,6 +191,15 @@ public class ConfiguracionEstadosService {
     }
 
     /**
+     * Estado visible para la empresa: el propio o una plantilla global sin empresa.
+     */
+    @Transactional(readOnly = true)
+    public Optional<EstadoLoteConfig> obtenerEstadoVisibleParaEmpresa(Long id, Long empresaId) {
+        return estadoLoteConfigRepository.findById(id)
+                .filter(estado -> estado.getEmpresa() == null || empresaId.equals(estado.getEmpresaId()));
+    }
+
+    /**
      * Crear un nuevo estado
      */
     @Transactional
@@ -210,7 +219,7 @@ public class ConfiguracionEstadosService {
         }
 
         if (empresaId != null) {
-            Empresa empresa = empresaRepository.findById(empresaId)
+            Empresa empresa = consultaEmpresa.porId(empresaId)
                 .orElseThrow(() -> new IllegalArgumentException("Empresa no encontrada"));
             estado.setEmpresa(empresa);
         }
@@ -308,7 +317,7 @@ public class ConfiguracionEstadosService {
         TipoCultivo tipoCultivo = tipoCultivoRepository.findById(tipoCultivoId)
             .orElseThrow(() -> new IllegalArgumentException("Tipo de cultivo no encontrado"));
 
-        Empresa empresa = empresaRepository.findById(empresaId)
+        Empresa empresa = consultaEmpresa.porId(empresaId)
             .orElseThrow(() -> new IllegalArgumentException("Empresa no encontrada"));
 
         // Verificar si ya existe personalización
@@ -387,6 +396,7 @@ public class ConfiguracionEstadosService {
                 nuevaTarea.setNombreTarea(tareaPlantilla.getNombreTarea());
                 nuevaTarea.setDescripcion(tareaPlantilla.getDescripcion());
                 nuevaTarea.setEsObligatoria(tareaPlantilla.getEsObligatoria());
+                nuevaTarea.setEsHito(tareaPlantilla.getEsHito());
                 nuevaTarea.setOrden(tareaPlantilla.getOrden());
                 nuevaTarea.setActivo(true);
                 tareaPorEstadoConfigRepository.save(nuevaTarea);
@@ -486,7 +496,7 @@ public class ConfiguracionEstadosService {
         }
 
         if (empresaId != null) {
-            Empresa empresa = empresaRepository.findById(empresaId)
+            Empresa empresa = consultaEmpresa.porId(empresaId)
                 .orElseThrow(() -> new IllegalArgumentException("Empresa no encontrada"));
             transicion.setEmpresa(empresa);
         }
@@ -582,11 +592,8 @@ public class ConfiguracionEstadosService {
             throw new IllegalArgumentException("El estado es obligatorio");
         }
 
-        // Validar que no exista ya esta tarea para este estado
-        Optional<TareaPorEstadoConfig> existente = tareaPorEstadoConfigRepository
-            .findByEstadoIdAndTipoLaborAndActivoTrue(estadoId, tarea.getTipoLabor());
-        if (existente.isPresent()) {
-            throw new IllegalArgumentException("Ya existe una tarea de este tipo para este estado");
+        if (nombreDeTareaRepetido(estadoId, tarea.getNombreTarea(), null)) {
+            throw new IllegalArgumentException("Ya existe una tarea con ese nombre para este estado");
         }
 
         // Cargar la entidad de estado
@@ -601,12 +608,16 @@ public class ConfiguracionEstadosService {
         }
 
         if (empresaId != null) {
-            Empresa empresa = empresaRepository.findById(empresaId)
+            Empresa empresa = consultaEmpresa.porId(empresaId)
                 .orElseThrow(() -> new IllegalArgumentException("Empresa no encontrada"));
             tarea.setEmpresa(empresa);
         }
 
         tarea.setEstado(estado);
+        tarea.setEsHito(Boolean.TRUE.equals(tarea.getEsHito()));
+        if (tarea.getEsObligatoria() == null) {
+            tarea.setEsObligatoria(false);
+        }
 
         return tareaPorEstadoConfigRepository.save(tarea);
     }
@@ -620,24 +631,30 @@ public class ConfiguracionEstadosService {
         if (tareaOpt.isPresent()) {
             TareaPorEstadoConfig tarea = tareaOpt.get();
 
-            // Validar tipo de labor único si cambió
-            if (!tarea.getTipoLabor().equals(tareaData.getTipoLabor())) {
-                Optional<TareaPorEstadoConfig> existente = tareaPorEstadoConfigRepository
-                    .findByEstadoIdAndTipoLaborAndActivoTrue(tarea.getEstadoId(), tareaData.getTipoLabor());
-                if (existente.isPresent() && !existente.get().getId().equals(id)) {
-                    throw new IllegalArgumentException("Ya existe una tarea de este tipo para este estado");
-                }
+            if (nombreDeTareaRepetido(tarea.getEstadoId(), tareaData.getNombreTarea(), id)) {
+                throw new IllegalArgumentException("Ya existe una tarea con ese nombre para este estado");
             }
 
             tarea.setTipoLabor(tareaData.getTipoLabor());
             tarea.setNombreTarea(tareaData.getNombreTarea());
             tarea.setDescripcion(tareaData.getDescripcion());
             tarea.setEsObligatoria(tareaData.getEsObligatoria());
+            tarea.setEsHito(Boolean.TRUE.equals(tareaData.getEsHito()));
             tarea.setOrden(tareaData.getOrden());
 
             return Optional.of(tareaPorEstadoConfigRepository.save(tarea));
         }
         return Optional.empty();
+    }
+
+    private boolean nombreDeTareaRepetido(Long estadoId, String nombre, Long idExcluido) {
+        if (estadoId == null || nombre == null || nombre.isBlank()) {
+            return false;
+        }
+        return tareaPorEstadoConfigRepository.findByEstadoIdAndActivoTrueOrderByOrdenAsc(estadoId).stream()
+                .filter(tarea -> idExcluido == null || !idExcluido.equals(tarea.getId()))
+                .anyMatch(tarea -> tarea.getNombreTarea() != null
+                        && tarea.getNombreTarea().equalsIgnoreCase(nombre.trim()));
     }
 
     /**

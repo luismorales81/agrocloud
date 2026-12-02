@@ -7,7 +7,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.HttpStatus;
 import org.slf4j.Logger;
@@ -25,7 +24,7 @@ public class WeatherService {
     
     private static final Logger logger = LoggerFactory.getLogger(WeatherService.class);
     private static final String OPENWEATHER_BASE_URL = "https://api.openweathermap.org/data/2.5";
-    private final RestTemplate restTemplate;
+    private final ClienteHttpClima clienteHttpClima;
     private final ObjectMapper objectMapper;
     private final String claveApi;
     
@@ -33,8 +32,10 @@ public class WeatherService {
     @org.springframework.beans.factory.annotation.Qualifier("weatherApiUsageServiceCore")
     private WeatherApiUsageService weatherApiUsageService;
     
-    public WeatherService(@Value("${weather.openweather.api-key:}") String claveApi) {
-        this.restTemplate = new RestTemplate();
+    public WeatherService(
+            @Value("${weather.openweather.api-key:}") String claveApi,
+            ClienteHttpClima clienteHttpClima) {
+        this.clienteHttpClima = clienteHttpClima;
         this.objectMapper = new ObjectMapper();
         this.claveApi = claveApi != null ? claveApi.trim() : "";
     }
@@ -100,7 +101,7 @@ public class WeatherService {
         
         logger.debug("Consultando OpenWeatherMap (current) lat={} lon={}", latitude, longitude);
         
-        ResponseEntity<String> response = restTemplate.getForEntity(url, String.class);
+        ResponseEntity<String> response = clienteHttpClima.obtener(url);
         
         if (response.getStatusCode() != HttpStatus.OK) {
             throw new RuntimeException("Error en la respuesta de OpenWeatherMap: " + response.getStatusCode());
@@ -139,7 +140,7 @@ public class WeatherService {
         
         logger.debug("Consultando OpenWeatherMap (forecast) lat={} lon={}", latitude, longitude);
         
-        ResponseEntity<String> response = restTemplate.getForEntity(url, String.class);
+        ResponseEntity<String> response = clienteHttpClima.obtener(url);
         
         if (response.getStatusCode() != HttpStatus.OK) {
             throw new RuntimeException("Error en la respuesta de OpenWeatherMap: " + response.getStatusCode());

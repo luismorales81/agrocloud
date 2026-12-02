@@ -10,7 +10,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Optional;
@@ -39,7 +38,6 @@ public class ParametrosPorcinoController {
     // ============================================================================
 
     @GetMapping("/establecimiento")
-    @Transactional(readOnly = true)
     public ResponseEntity<ParametrosEstablecimientoPorcino> obtenerParametrosEstablecimiento(
             @AuthenticationPrincipal UserDetails userDetails) {
         try {
@@ -74,7 +72,6 @@ public class ParametrosPorcinoController {
     // ============================================================================
 
     @GetMapping("/productivos")
-    @Transactional(readOnly = true)
     public ResponseEntity<ParametrosProductivosPorcino> obtenerParametrosProductivos(
             @AuthenticationPrincipal UserDetails userDetails) {
         try {
@@ -109,7 +106,6 @@ public class ParametrosPorcinoController {
     // ============================================================================
 
     @GetMapping("/economicos")
-    @Transactional(readOnly = true)
     public ResponseEntity<DatosEconomicosPorcino> obtenerDatosEconomicos(
             @AuthenticationPrincipal UserDetails userDetails) {
         try {

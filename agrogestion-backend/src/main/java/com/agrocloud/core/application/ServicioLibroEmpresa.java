@@ -11,10 +11,9 @@ import com.agrocloud.core.inventory.application.InventoryService;
 import com.agrocloud.core.inventory.domain.Insumo;
 import com.agrocloud.core.inventory.domain.InventoryOrigin;
 import com.agrocloud.core.inventory.domain.InventoryResult;
-import com.agrocloud.core.inventory.infrastructure.InsumoRepository;
+import com.agrocloud.core.application.port.ConsultaInsumo;
+import com.agrocloud.core.application.port.VinculoLoteLibro;
 import com.agrocloud.core.security.ServicioSeguridadContexto;
-import com.agrocloud.cultivos.domain.Plot;
-import com.agrocloud.cultivos.infrastructure.PlotRepository;
 import com.agrocloud.dto.SolicitudCompraInsumo;
 import com.agrocloud.dto.SolicitudLineaLibro;
 import com.agrocloud.exception.ResourceConflictException;
@@ -46,9 +45,9 @@ public class ServicioLibroEmpresa {
     private final UserService userService;
     private final EgresoRepository egresoRepository;
     private final IngresoRepository ingresoRepository;
-    private final InsumoRepository insumoRepository;
+    private final ConsultaInsumo consultaInsumo;
     private final InventoryService inventoryService;
-    private final PlotRepository plotRepository;
+    private final VinculoLoteLibro vinculoLoteLibro;
 
     public ServicioLibroEmpresa(
             ServicioSeguridadContexto seguridad,
@@ -56,17 +55,17 @@ public class ServicioLibroEmpresa {
             @Qualifier("userServiceCore") UserService userService,
             @Qualifier("egresoRepositoryCore") EgresoRepository egresoRepository,
             @Qualifier("ingresoRepositoryCore") IngresoRepository ingresoRepository,
-            @Qualifier("insumoRepositoryInventario") InsumoRepository insumoRepository,
+            ConsultaInsumo consultaInsumo,
             InventoryService inventoryService,
-            @Qualifier("plotRepositoryCultivos") PlotRepository plotRepository) {
+            VinculoLoteLibro vinculoLoteLibro) {
         this.seguridad = seguridad;
         this.companyModuleService = companyModuleService;
         this.userService = userService;
         this.egresoRepository = egresoRepository;
         this.ingresoRepository = ingresoRepository;
-        this.insumoRepository = insumoRepository;
+        this.consultaInsumo = consultaInsumo;
         this.inventoryService = inventoryService;
-        this.plotRepository = plotRepository;
+        this.vinculoLoteLibro = vinculoLoteLibro;
     }
 
     @Transactional(readOnly = true)
@@ -100,7 +99,7 @@ public class ServicioLibroEmpresa {
         ModuloSistema modulo = exigirModuloHabilitado(solicitud.getModulo());
         Long empresaId = seguridad.obtenerEmpresaIdActual();
         User usuario = usuarioActual();
-        Insumo insumo = insumoRepository.buscarPorIdConEmpresa(solicitud.getInsumoId())
+        Insumo insumo = consultaInsumo.porIdConEmpresa(solicitud.getInsumoId())
                 .orElseThrow(() -> new ResourceNotFoundException("Insumo no encontrado"));
         if (insumo.getEmpresa() == null || !empresaId.equals(insumo.getEmpresa().getId())) {
             throw new IllegalArgumentException("El insumo no pertenece a la empresa");
@@ -111,7 +110,7 @@ public class ServicioLibroEmpresa {
         BigDecimal saldo = insumo.getStockActual() != null ? insumo.getStockActual() : BigDecimal.ZERO;
         insumo.setPrecioUnitario(CalculoCostoInsumo.costoTrasCompra(
                 saldo, insumo.getPrecioUnitario(), solicitud.getCantidad(), solicitud.getCostoTotal()));
-        insumoRepository.save(insumo);
+        consultaInsumo.guardar(insumo);
 
         Egreso egreso = new Egreso();
         egreso.setConcepto("Compra de " + insumo.getNombre());
@@ -164,11 +163,11 @@ public class ServicioLibroEmpresa {
         if (!inventoryService.hayStockSuficiente(empresaId, egreso.getReferenciaId(), cantidad)) {
             throw new ResourceConflictException("No hay stock suficiente para anular la compra. El insumo ya fue consumido.");
         }
-        Insumo insumo = insumoRepository.buscarPorIdConEmpresa(egreso.getReferenciaId())
+        Insumo insumo = consultaInsumo.porIdConEmpresa(egreso.getReferenciaId())
                 .orElseThrow(() -> new ResourceNotFoundException("Insumo no encontrado"));
         insumo.setPrecioUnitario(CalculoCostoInsumo.costoTrasAnularCompra(
                 insumo.getStockActual(), insumo.getPrecioUnitario(), cantidad, egreso.getCostoUnitario()));
-        insumoRepository.save(insumo);
+        consultaInsumo.guardar(insumo);
 
         InventoryOrigin origen = origenDe(exigirModulo(egreso.getModuloOrigen()));
         InventoryResult resultado = inventoryService.consumir(
@@ -206,9 +205,7 @@ public class ServicioLibroEmpresa {
         egreso.setEstado(Egreso.EstadoEgreso.REGISTRADO);
         egreso.setUser(usuarioActual());
         if (solicitud.getLoteId() != null && modulo == ModuloSistema.CULTIVOS) {
-            Plot lote = plotRepository.findById(solicitud.getLoteId())
-                    .orElseThrow(() -> new IllegalArgumentException("El lote no existe"));
-            egreso.setLote(lote);
+            vinculoLoteLibro.vincularEnEgreso(egreso, solicitud.getLoteId());
         }
         completarLinea(egreso, seguridad.obtenerEmpresaIdActual(), modulo, ImputacionEconomica.MODULO, REF_MANUAL, null);
         return egresoRepository.save(egreso);
@@ -236,9 +233,7 @@ public class ServicioLibroEmpresa {
         ingreso.setEstado(Ingreso.EstadoIngreso.REGISTRADO);
         ingreso.setUsuario(usuarioActual());
         if (solicitud.getLoteId() != null && modulo == ModuloSistema.CULTIVOS) {
-            Plot lote = plotRepository.findById(solicitud.getLoteId())
-                    .orElseThrow(() -> new IllegalArgumentException("El lote no existe"));
-            ingreso.setLote(lote);
+            vinculoLoteLibro.vincularEnIngreso(ingreso, solicitud.getLoteId());
         }
         completarLinea(ingreso, seguridad.obtenerEmpresaIdActual(), modulo, ImputacionEconomica.MODULO, REF_MANUAL, null);
         return ingresoRepository.save(ingreso);

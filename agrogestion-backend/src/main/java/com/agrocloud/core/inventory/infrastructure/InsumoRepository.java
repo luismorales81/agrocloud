@@ -22,6 +22,12 @@ public interface InsumoRepository extends JpaRepository<Insumo, Long> {
     @Query("SELECT i FROM Insumo i JOIN FETCH i.empresa WHERE i.id = :id")
     java.util.Optional<Insumo> buscarPorIdConEmpresa(@Param("id") Long id);
 
+    @Query("SELECT i FROM Insumo i LEFT JOIN FETCH i.user")
+    List<Insumo> listarTodosConUsuario();
+
+    @Query("SELECT i FROM Insumo i LEFT JOIN FETCH i.user WHERE i.id = :id")
+    java.util.Optional<Insumo> buscarPorIdConUsuario(@Param("id") Long id);
+
     @Query(value = "SELECT i.id, i.nombre, i.descripcion, i.tipo, i.unidad_medida, "
             + "i.precio_unitario, i.stock_actual, i.stock_minimo, i.proveedor, i.activo "
             + "FROM cultivo_insumos i "

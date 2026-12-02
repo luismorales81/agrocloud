@@ -16,11 +16,11 @@ import com.agrocloud.porcinos.domain.TipoServicioPorcino;
 import com.agrocloud.porcinos.domain.UbicacionInterna;
 import com.agrocloud.porcinos.application.CatalogosPorcinoService;
 import com.agrocloud.core.application.UserService;
+import com.agrocloud.core.security.ServicioSeguridadContexto;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -41,6 +41,9 @@ public class CatalogosPorcinoController {
     @Autowired
     private LoteParaPorcinosQuery loteParaPorcinosQuery;
 
+    @Autowired
+    private ServicioSeguridadContexto servicioSeguridadContexto;
+
     private User obtenerUsuario(UserDetails userDetails) {
         if (userDetails == null) return null;
         return userService.findByEmailWithAllRelations(userDetails.getUsername());
@@ -56,13 +59,13 @@ public class CatalogosPorcinoController {
     // ============================================================================
 
     @GetMapping("/lotes")
-    @Transactional(readOnly = true)
     public ResponseEntity<List<LoteMinimoDTO>> listarLotesPorcinos(@AuthenticationPrincipal UserDetails userDetails) {
         try {
-            User user = obtenerUsuario(userDetails);
-            if (user == null || user.getEmpresa() == null) return ResponseEntity.badRequest().build();
-            Long empresaId = user.getEmpresa().getId();
+            if (obtenerUsuario(userDetails) == null) return ResponseEntity.badRequest().build();
+            Long empresaId = servicioSeguridadContexto.obtenerEmpresaIdActual();
             return ResponseEntity.ok(loteParaPorcinosQuery.listarLotesPorcinosPorEmpresa(empresaId));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.badRequest().build();
         } catch (Exception e) {
             e.printStackTrace();
             return ResponseEntity.internalServerError().build();
@@ -74,7 +77,6 @@ public class CatalogosPorcinoController {
     // ============================================================================
 
     @GetMapping("/razas")
-    @Transactional(readOnly = true)
     public ResponseEntity<List<RazaPorcino>> obtenerRazas(@AuthenticationPrincipal UserDetails userDetails) {
         try {
             Long userId = obtenerUserId(userDetails);
@@ -87,7 +89,6 @@ public class CatalogosPorcinoController {
     }
 
     @GetMapping("/razas/tipo/{tipo}")
-    @Transactional(readOnly = true)
     public ResponseEntity<List<RazaPorcino>> obtenerRazasPorTipo(
             @PathVariable String tipo,
             @AuthenticationPrincipal UserDetails userDetails) {
@@ -146,7 +147,6 @@ public class CatalogosPorcinoController {
     // ============================================================================
 
     @GetMapping("/tipos-servicio")
-    @Transactional(readOnly = true)
     public ResponseEntity<List<TipoServicioPorcino>> obtenerTiposServicio(@AuthenticationPrincipal UserDetails userDetails) {
         try {
             Long userId = obtenerUserId(userDetails);
@@ -192,7 +192,6 @@ public class CatalogosPorcinoController {
     // ============================================================================
 
     @GetMapping("/causas-mortalidad")
-    @Transactional(readOnly = true)
     public ResponseEntity<List<CausaMortalidadPorcino>> obtenerCausasMortalidad(@AuthenticationPrincipal UserDetails userDetails) {
         try {
             Long userId = obtenerUserId(userDetails);
@@ -238,7 +237,6 @@ public class CatalogosPorcinoController {
     // ============================================================================
 
     @GetMapping("/motivos-baja")
-    @Transactional(readOnly = true)
     public ResponseEntity<List<MotivoBajaPorcino>> obtenerMotivosBaja(@AuthenticationPrincipal UserDetails userDetails) {
         try {
             Long userId = obtenerUserId(userDetails);
@@ -284,7 +282,6 @@ public class CatalogosPorcinoController {
     // ============================================================================
 
     @GetMapping("/esquemas-sanitarios")
-    @Transactional(readOnly = true)
     public ResponseEntity<List<EsquemaSanitarioPorcino>> obtenerEsquemasSanitarios(@AuthenticationPrincipal UserDetails userDetails) {
         try {
             Long userId = obtenerUserId(userDetails);
@@ -330,7 +327,6 @@ public class CatalogosPorcinoController {
     // ============================================================================
 
     @GetMapping("/tipos-parto")
-    @Transactional(readOnly = true)
     public ResponseEntity<List<TipoParto>> obtenerTiposParto(@AuthenticationPrincipal UserDetails userDetails) {
         try {
             Long userId = obtenerUserId(userDetails);
@@ -376,7 +372,6 @@ public class CatalogosPorcinoController {
     // ============================================================================
 
     @GetMapping("/tipos-evento-sanitario")
-    @Transactional(readOnly = true)
     public ResponseEntity<List<TipoEventoSanitario>> obtenerTiposEventoSanitario(@AuthenticationPrincipal UserDetails userDetails) {
         try {
             Long userId = obtenerUserId(userDetails);
@@ -389,7 +384,6 @@ public class CatalogosPorcinoController {
     }
 
     @GetMapping("/tipos-evento-sanitario/categoria/{categoria}")
-    @Transactional(readOnly = true)
     public ResponseEntity<List<TipoEventoSanitario>> obtenerTiposEventoSanitarioPorCategoria(
             @PathVariable String categoria,
             @AuthenticationPrincipal UserDetails userDetails) {
@@ -440,7 +434,6 @@ public class CatalogosPorcinoController {
     // ============================================================================
 
     @GetMapping("/ubicaciones-internas")
-    @Transactional(readOnly = true)
     public ResponseEntity<List<UbicacionInterna>> obtenerUbicacionesInternas(@AuthenticationPrincipal UserDetails userDetails) {
         try {
             Long userId = obtenerUserId(userDetails);
@@ -458,7 +451,6 @@ public class CatalogosPorcinoController {
     }
 
     @GetMapping("/ubicaciones-internas/nivel/{nivel}")
-    @Transactional(readOnly = true)
     public ResponseEntity<List<UbicacionInterna>> obtenerUbicacionesPorNivel(
             @PathVariable String nivel,
             @AuthenticationPrincipal UserDetails userDetails) {
@@ -474,7 +466,6 @@ public class CatalogosPorcinoController {
     }
 
     @GetMapping("/ubicaciones-internas/padre/{padreId}")
-    @Transactional(readOnly = true)
     public ResponseEntity<List<UbicacionInterna>> obtenerUbicacionesHijas(
             @PathVariable Long padreId,
             @AuthenticationPrincipal UserDetails userDetails) {

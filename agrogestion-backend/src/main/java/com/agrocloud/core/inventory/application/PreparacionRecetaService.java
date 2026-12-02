@@ -7,7 +7,7 @@ import com.agrocloud.core.inventory.application.InventoryService;
 import com.agrocloud.core.inventory.domain.InventoryOrigin;
 import com.agrocloud.core.inventory.domain.InventoryResult;
 import com.agrocloud.dto.CalcularPreparacionRecetaResponse;
-import com.agrocloud.porcinos.application.InventarioPorcinoService;
+import com.agrocloud.core.application.port.DescuentoIngredientesReceta;
 import com.agrocloud.dto.ComponenteCalculoDTO;
 
 import com.agrocloud.core.inventory.domain.ComponenteInsumoCompuesto;
@@ -40,7 +40,7 @@ public class PreparacionRecetaService {
         private InsumoCompuestoRepository insumoCompuestoRepository;
 
     @Autowired
-    private InventarioPorcinoService inventarioPorcinoService;
+    private DescuentoIngredientesReceta descuentoIngredientesReceta;
 
     @Autowired
     @Qualifier("empresaContextServiceCore")
@@ -101,7 +101,7 @@ public class PreparacionRecetaService {
         }
 
         // Descontar ingredientes del inventario
-        inventarioPorcinoService.descontarIngredientesReceta(receta, cantidadPreparada, usuario);
+        descuentoIngredientesReceta.descontarIngredientesReceta(receta, cantidadPreparada, usuario);
 
         // Reponer stock del insumo compuesto (receta preparada) vía core.inventory
         // Aplicar rendimiento: si el rendimiento es 0.95, de 100 kg preparados se obtienen 95 kg

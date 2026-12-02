@@ -162,9 +162,6 @@ public class TransicionEstadoService {
         if (lote.getFechaSiembra() != null) {
             long diasDesdeSiembra = java.time.temporal.ChronoUnit.DAYS.between(lote.getFechaSiembra(), LocalDate.now());
             if (diasDesdeSiembra >= 15) return EstadoLote.EN_CRECIMIENTO;
-            if (diasDesdeSiembra >= 7 && (tipoLabor == Labor.TipoLabor.RIEGO || tipoLabor == Labor.TipoLabor.FERTILIZACION)) {
-                return EstadoLote.EN_CRECIMIENTO;
-            }
         }
         return null;
     }

@@ -11,7 +11,6 @@ import com.agrocloud.cultivos.application.SiembraService;
 import com.agrocloud.core.application.UserService;
 import com.agrocloud.core.infrastructure.EmpresaRepository;
 import com.agrocloud.core.application.EmpresaContextService;
-import com.agrocloud.cultivos.infrastructure.CultivoRepository;
 import com.agrocloud.exception.ResourceNotFoundException;
 import com.agrocloud.exception.BadRequestException;
 import jakarta.validation.Valid;
@@ -47,10 +46,6 @@ public class PlotController {
     @Qualifier("empresaContextServiceCore")
     private EmpresaContextService empresaContextService;
     
-    @Autowired
-    @Qualifier("cultivoRepositoryCultivos")
-    private CultivoRepository cultivoRepository;
-
     @Autowired
     private com.agrocloud.core.application.UserService usuarioCoreService;
 
@@ -329,11 +324,7 @@ public class PlotController {
             // Buscar el cultivo por nombre del lote
             Cultivo cultivo = null;
             if (lote.getCultivoActual() != null && !lote.getCultivoActual().isEmpty()) {
-                List<Cultivo> cultivosEncontrados = cultivoRepository.findByNombreContaining(lote.getCultivoActual());
-                // Filtrar por empresa si es necesario
-                cultivo = cultivosEncontrados.stream()
-                        .filter(c -> c.getEmpresa() != null && c.getEmpresa().getId().equals(empresa.getId()))
-                        .findFirst()
+                cultivo = plotService.buscarCultivoPorNombreEnEmpresa(lote.getCultivoActual(), empresa.getId())
                         .orElse(null);
             }
             

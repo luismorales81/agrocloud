@@ -24,6 +24,7 @@ export interface TransicionDiagrama {
 export interface TareaDiagrama {
   nombreTarea: string;
   esObligatoria?: boolean;
+  esHito?: boolean;
 }
 
 interface DiagramaEstadosConfigProps {
@@ -75,6 +76,7 @@ const DiagramaEstadosConfig: React.FC<DiagramaEstadosConfigProps> = ({
           const salidas = transicionesPorOrigen.get(estado.id!) || [];
           const tareas = estado.id ? (tareasPorEstado.get(estado.id) || []) : [];
           const obligatorias = tareas.filter((t) => t.esObligatoria).length;
+          const hitos = tareas.filter((t) => t.esHito).length;
 
           return (
             <React.Fragment key={estado.id ?? index}>
@@ -115,6 +117,7 @@ const DiagramaEstadosConfig: React.FC<DiagramaEstadosConfigProps> = ({
                   <div style={{ fontSize: '11px', color: '#6b7280' }}>
                     {tareas.length} tarea{tareas.length !== 1 ? 's' : ''}
                     {obligatorias > 0 && ` (${obligatorias} oblig.)`}
+                    {hitos > 0 && ` (${hitos} hito${hitos !== 1 ? 's' : ''})`}
                   </div>
                 )}
                 {salidas.length > 0 && (

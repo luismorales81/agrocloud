@@ -1,4 +1,5 @@
 package com.agrocloud.porcinos.application;
+import com.agrocloud.core.application.port.InicializacionModuloPorcinos;
 import com.agrocloud.core.domain.Empresa;
 
 
@@ -30,7 +31,7 @@ import java.util.List;
  * Servicio para inicializar datos por defecto del módulo Porcinos para una empresa
  */
 @Service
-public class InicializacionPorcinoService {
+public class InicializacionPorcinoService implements InicializacionModuloPorcinos {
 
     @Autowired
     private RazaPorcinoRepository razaRepository;
@@ -60,6 +61,7 @@ public class InicializacionPorcinoService {
     /**
      * Inicializar todos los datos por defecto para una empresa
      */
+    @Override
     @Transactional
     public void inicializarDatosPorDefecto(Empresa empresa) {
         inicializarRazas(empresa);

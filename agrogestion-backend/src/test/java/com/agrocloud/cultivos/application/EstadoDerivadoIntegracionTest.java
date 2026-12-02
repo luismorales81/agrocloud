@@ -303,10 +303,10 @@ class EstadoDerivadoIntegracionTest {
     }
 
     @Nested
-    @DisplayName("8) Crear Labor ABANDONO → ABANDONADO incluso con historial")
+    @DisplayName("8) Mencionar abandono en la labor no fija el estado")
     class LaborAbandono {
         @Test
-        void conLaborAbandonoActiva_recalcular_devuelveABANDONADO() {
+        void conLaborQueMencionaAbandono_recalcular_sigueDISPONIBLE() {
             Labor abandono = new Labor();
             abandono.setTipoLabor(Labor.TipoLabor.OTROS);
             abandono.setDescripcion("Abandono de cultivo - sequía");
@@ -320,7 +320,7 @@ class EstadoDerivadoIntegracionTest {
 
             estadoLoteUpdater.recalcularEstado(lote.getId());
             Plot actualizado = plotRepository.findById(lote.getId()).orElseThrow();
-            assertThat(actualizado.getEstado()).isEqualTo(EstadoLote.ABANDONADO);
+            assertThat(actualizado.getEstado()).isEqualTo(EstadoLote.DISPONIBLE);
         }
     }
 
@@ -340,6 +340,12 @@ class EstadoDerivadoIntegracionTest {
             labor = laborRepository.save(labor);
             lote.setFechaSiembra(LocalDate.now());
             plotRepository.save(lote);
+            estadoLoteUpdater.recalcularEstado(lote.getId());
+            assertThat(plotRepository.findById(lote.getId()).orElseThrow().getEstado()).isEqualTo(EstadoLote.DISPONIBLE);
+
+            labor.setEstado(Labor.EstadoLabor.COMPLETADA);
+            labor.setFechaRealizacion(LocalDate.now());
+            laborRepository.save(labor);
             estadoLoteUpdater.recalcularEstado(lote.getId());
             assertThat(plotRepository.findById(lote.getId()).orElseThrow().getEstado()).isEqualTo(EstadoLote.SEMBRADO);
 
