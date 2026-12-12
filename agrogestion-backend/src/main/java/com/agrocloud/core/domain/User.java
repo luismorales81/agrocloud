@@ -79,6 +79,13 @@ public class User implements UserDetails {
     @Column(name = "verification_token", length = 255)
     private String verificationToken;
 
+    @Column(name = "verification_token_expiry")
+    private LocalDateTime verificationTokenExpiry;
+
+    /** Nombre pedido en el alta, hasta crear el establecimiento al confirmar el correo. */
+    @Column(name = "nombre_establecimiento_solicitado", length = 200)
+    private String nombreEstablecimientoSolicitado;
+
     @Column(name = "reset_password_token", length = 255)
     private String resetPasswordToken;
 
@@ -451,6 +458,22 @@ public class User implements UserDetails {
 
     public void setVerificationToken(String verificationToken) {
         this.verificationToken = verificationToken;
+    }
+
+    public LocalDateTime getVerificationTokenExpiry() {
+        return verificationTokenExpiry;
+    }
+
+    public void setVerificationTokenExpiry(LocalDateTime verificationTokenExpiry) {
+        this.verificationTokenExpiry = verificationTokenExpiry;
+    }
+
+    public String getNombreEstablecimientoSolicitado() {
+        return nombreEstablecimientoSolicitado;
+    }
+
+    public void setNombreEstablecimientoSolicitado(String nombreEstablecimientoSolicitado) {
+        this.nombreEstablecimientoSolicitado = nombreEstablecimientoSolicitado;
     }
 
     public String getResetPasswordToken() {

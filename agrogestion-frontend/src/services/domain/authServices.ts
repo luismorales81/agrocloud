@@ -11,7 +11,7 @@ export const authService = {
     return response.data;
   },
 
-  async register(userData: { name: string; email: string; password: string }) {
+  async register(userData: { name: string; email: string; password: string; nombreEstablecimiento?: string }) {
     const response = await api.post(API_ENDPOINTS.AUTH.REGISTER, userData);
     return response.data;
   },

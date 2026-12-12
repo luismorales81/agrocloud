@@ -28,6 +28,7 @@ import Login from './pages/Login';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
 import VerificarCorreo from './pages/VerificarCorreo';
+import Registro from './pages/Registro';
 import ChangePasswordModal from './components/ChangePasswordModal';
 import CurrencySelector from './components/CurrencySelector';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
@@ -725,6 +726,7 @@ const AppRoutes: React.FC = () => {
   return (
     <Routes>
       <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
+      <Route path="/registro" element={<PublicRoute><Registro /></PublicRoute>} />
       <Route path="/forgot-password" element={<PublicRoute><ForgotPassword /></PublicRoute>} />
       <Route path="/reset-password" element={<PublicRoute><ResetPassword /></PublicRoute>} />
       <Route path="/verify-email" element={<VerificarCorreo />} />

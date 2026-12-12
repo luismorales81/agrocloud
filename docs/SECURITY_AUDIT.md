@@ -134,3 +134,25 @@ La imagen Docker del backend se construyó con el Dockerfile multi-stage. El bui
 4. Definir el secreto `NVD_API_KEY` en GitHub y volver a correr el workflow `security.yml`.
 5. No reescribir el historial ni hacer force push sin una aprobación explícita y un plan de rotación ya ejecutado.
 6. Aplicar `V1_197` en cada base que vaya a recibir este backend.
+7. Aplicar `V1_199__Vencimiento_verificacion_y_establecimiento.sql` antes de desplegar el alta gratuita. Sin esa columna el registro no persiste el vencimiento del enlace.
+
+## 10. Alta gratuita — 12 de diciembre de 2026
+
+Alcance: registro público desde el ingreso, correo de confirmación y establecimiento propio al confirmar. Se revisó de nuevo el trabajo de sesión ya cerrado en las secciones anteriores (cookies `HttpOnly`, revocación, aislamiento por empresa y SMTP por variables). No se reescribió el historial Git.
+
+| ID | Severidad | Hallazgo | Estado |
+|----|-----------|----------|--------|
+| SEC-15 | HIGH | La clave de `agrocloud.info@gmail.com` se pegó en un chat. No está en el repositorio ni en `.env.example`. Hay que rotarla y usar una contraseña de aplicación de Gmail. | Pendiente de operación |
+| SEC-16 | LOW | El alta sigue limitada en memoria (3 por hora por IP). Con varias instancias el tope no es global. | Igual que SEC-12 |
+| SEC-17 | LOW | El remitente es una cuenta Gmail. Los avisos pueden caer en spam. Un buzón de `agrocloud.com.ar` mejora SPF y DKIM. | Aceptado por ahora |
+| SEC-18 | MEDIUM | Cada cuenta confirmada queda administradora de su propia empresa, con los módulos de plataforma habilitados. No se une a una empresa ajena. | Comportamiento previsto |
+
+Controles del alta:
+
+- La respuesta de registro no dice si el correo ya existía.
+- El enlace de verificación vence a las 24 horas. Un segundo uso no crea otro establecimiento.
+- Si el correo de contacto ya está usado, la empresa nueva se crea igual, sin ese correo.
+- `MAIL_PASSWORD` no se versiona. El ejemplo deja la clave vacía.
+- El primer ingreso sigue exigiendo el EULA.
+
+Verificación: `RegistroPublicoTest` (5 pruebas) en verde. En el navegador, el ingreso muestra «Crear cuenta», `/registro` muestra el formulario y `/verify-email` sin token informa que el enlace no es válido. No se envió un correo real: la clave SMTP no está cargada en el entorno y no se usó la clave expuesta en el chat.

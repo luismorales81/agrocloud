@@ -70,7 +70,7 @@ En `pom.xml` hay dependencias para MySQL y PostgreSQL (PostgreSQL en runtime par
 
 - **`application.properties`** (carga base en todos los perfiles):
   - `spring.datasource.username=root`, `password=123456`.
-  - **Email Zoho:** `spring.mail.password=[redactado]`, `spring.mail.username=info@AgroCloud.com.ar`.
+  - **Email:** SMTP por variables `MAIL_*`. Remitente previsto `agrocloud.info@gmail.com`. La clave no se documenta.
 - **`application-default.properties`:** `root` / `123456`.
 - **`application-agrocloud.properties`:** `agrocloudbd` / `[redactado]`.
 
@@ -222,11 +222,11 @@ Opcionales (con valores por defecto en prod):
 | Variable | Uso | Default en prod |
 |----------|-----|------------------|
 | `JWT_EXPIRATION` | Expiración del token (ms) | 86400000 |
-| `MAIL_HOST` | SMTP | smtp.zoho.com |
+| `MAIL_HOST` | SMTP | smtp.gmail.com |
 | `MAIL_PORT` | Puerto SMTP | 587 |
-| `MAIL_USERNAME` | Usuario SMTP | info@AgroCloud.com.ar |
-| `MAIL_PASSWORD` | Contraseña SMTP | (vacío si no se define) |
-| `MAIL_FROM` | Remitente | info@AgroCloud.com.ar |
+| `MAIL_USERNAME` | Usuario SMTP | agrocloud.info@gmail.com |
+| `MAIL_PASSWORD` | Contraseña de aplicación SMTP | (solo en el entorno; nunca en el repositorio) |
+| `MAIL_FROM` | Remitente | agrocloud.info@gmail.com |
 
 Para **Railway con MySQL** (perfil `railway-mysql`):
 

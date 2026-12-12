@@ -2,6 +2,7 @@ package com.agrocloud.dto;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -18,8 +19,14 @@ public class RegistroPublicoSolicitud {
     private String email;
 
     @NotBlank(message = "La contraseña es obligatoria")
-    @Size(min = 8, message = "La contraseña debe tener al menos 8 caracteres")
+    @Size(min = 8, max = 72, message = "La contraseña debe tener entre 8 y 72 caracteres")
+    @Pattern(
+            regexp = "^(?=.*[A-Za-zÁÉÍÓÚÜáéíóúüÑñ])(?=.*\\d).+$",
+            message = "La contraseña debe incluir una letra y un número")
     private String password;
+
+    @Size(max = 200, message = "El nombre del establecimiento no puede exceder 200 caracteres")
+    private String nombreEstablecimiento;
 
     public RegistroPublicoSolicitud() {}
 
@@ -45,5 +52,13 @@ public class RegistroPublicoSolicitud {
 
     public void setPassword(String password) {
         this.password = password;
+    }
+
+    public String getNombreEstablecimiento() {
+        return nombreEstablecimiento;
+    }
+
+    public void setNombreEstablecimiento(String nombreEstablecimiento) {
+        this.nombreEstablecimiento = nombreEstablecimiento;
     }
 }

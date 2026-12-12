@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Confirmación de correo - AgroCloud</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            line-height: 1.6;
+            color: #1f2937;
+            background-color: #f3f4f6;
+        }
+        .email-container { max-width: 600px; margin: 0 auto; background-color: #ffffff; }
+        .email-header {
+            background: linear-gradient(135deg, #1a5f2a 0%, #2d7a3e 25%, #4a9556 50%, #6fb078 75%, #8bc34a 100%);
+            padding: 40px 30px;
+            text-align: center;
+            color: #ffffff;
+        }
+        .email-header h1 { font-size: 28px; font-weight: 700; margin-bottom: 8px; text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2); }
+        .email-header p { font-size: 16px; opacity: 0.95; }
+        .email-content { padding: 40px 30px; background-color: #ffffff; }
+        .email-content h2 { font-size: 24px; color: #1f2937; margin-bottom: 20px; font-weight: 600; }
+        .email-content p { font-size: 16px; color: #4b5563; margin-bottom: 16px; line-height: 1.7; }
+        .button-container { text-align: center; margin: 32px 0; }
+        .reset-button {
+            display: inline-block;
+            padding: 14px 32px;
+            background-color: #2563eb;
+            color: #ffffff !important;
+            text-decoration: none;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 16px;
+        }
+        .alternative-link { margin-top: 24px; padding: 20px; background-color: #f9fafb; border-left: 4px solid #2563eb; border-radius: 4px; }
+        .alternative-link p { font-size: 14px; color: #6b7280; margin-bottom: 8px; }
+        .alternative-link a { color: #2563eb; word-break: break-all; font-size: 13px; text-decoration: none; }
+        .security-info { margin-top: 32px; padding: 20px; background-color: #fef3c7; border-left: 4px solid #f59e0b; border-radius: 4px; }
+        .security-info p, .security-info li { font-size: 14px; color: #92400e; }
+        .security-info ul { margin-left: 20px; }
+        .email-footer { padding: 30px; background-color: #f9fafb; border-top: 1px solid #e5e7eb; text-align: center; }
+        .email-footer p { font-size: 14px; color: #6b7280; margin-bottom: 8px; }
+        .company-info { margin-top: 16px; font-size: 12px; color: #9ca3af; }
+    </style>
+</head>
+<body>
+    <div class="email-container">
+        <div class="email-header">
+            <h1>🌾 AgroCloud</h1>
+            <p>Sistema de Gestión Agropecuaria</p>
+        </div>
+        <div class="email-content">
+            <h2>Confirmá tu correo</h2>
+            <p>Hola,</p>
+            <p>Creaste una cuenta en <strong>AgroCloud</strong>. Para entrar al sistema, confirmá tu correo con el botón siguiente:</p>
+            <div class="button-container">
+                <a href="{{verificationUrl}}" class="reset-button">Confirmar correo</a>
+            </div>
+            <div class="alternative-link">
+                <p><strong>¿El botón no funciona?</strong></p>
+                <p>Copia y pega el siguiente enlace en tu navegador:</p>
+                <a href="{{verificationUrl}}">{{verificationUrl}}</a>
+            </div>
+            <div class="security-info">
+                <p><strong>Información importante:</strong></p>
+                <ul>
+                    <li>Este enlace expira en <strong>24 horas</strong></li>
+                    <li>Si no creaste esta cuenta, ignorá este email</li>
+                    <li>Nunca compartas este enlace con nadie</li>
+                </ul>
+            </div>
+            <p style="margin-top: 24px;">Si tenés problemas, escribinos a <a href="mailto:agrocloud.info@gmail.com" style="color: #2563eb;">agrocloud.info@gmail.com</a> o visitá <a href="https://agrocloud.com.ar" style="color: #2563eb;">agrocloud.com.ar</a>.</p>
+        </div>
+        <div class="email-footer">
+            <p>Saludos cordiales,</p>
+            <p><strong>Equipo AgroCloud</strong></p>
+            <div class="company-info">
+                <p>Este es un email automático, por favor no respondas a este mensaje.</p>
+                <p><strong>AgroCloud</strong> - Sistema de Gestión Agropecuaria</p>
+                <p>Visita nuestro sitio web: <a href="https://agrocloud.com.ar" style="color: #2563eb;">agrocloud.com.ar</a></p>
+                <p>Email de contacto: <a href="mailto:agrocloud.info@gmail.com" style="color: #2563eb;">agrocloud.info@gmail.com</a></p>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

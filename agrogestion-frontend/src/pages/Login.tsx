@@ -251,6 +251,13 @@ const Login: React.FC = () => {
             >
               {loading ? 'Iniciando sesión...' : 'Iniciar Sesión'}
             </Button>
+
+            <p className="mt-4 text-center text-sm text-gray-600">
+              ¿No tenés cuenta?{' '}
+              <Link to="/registro" className="text-blue-600 hover:text-blue-500 login-link">
+                Crear cuenta
+              </Link>
+            </p>
             
           </div>
         </form>

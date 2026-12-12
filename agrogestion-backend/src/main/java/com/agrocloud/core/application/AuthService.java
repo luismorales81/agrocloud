@@ -6,15 +6,22 @@ import com.agrocloud.dto.LoginResponse;
 import com.agrocloud.dto.UserDto;
 import com.agrocloud.exception.CorreoNoVerificadoException;
 import com.agrocloud.core.domain.Empresa;
+import com.agrocloud.core.domain.Module;
 import com.agrocloud.core.domain.Role;
 import com.agrocloud.core.domain.User;
 import com.agrocloud.core.domain.UserCompanyRole;
+import com.agrocloud.core.domain.UserRole;
 import com.agrocloud.core.domain.UsuarioEmpresa;
 import com.agrocloud.core.infrastructure.EmpresaRepository;
+import com.agrocloud.core.infrastructure.ModuleRepository;
 import com.agrocloud.core.infrastructure.RoleRepository;
 import com.agrocloud.core.infrastructure.UserRepository;
+import com.agrocloud.core.infrastructure.UsuarioEmpresaRepository;
 import com.agrocloud.core.security.ServicioSesionToken;
+import com.agrocloud.model.enums.EstadoEmpresa;
 import com.agrocloud.model.enums.EstadoUsuarioEmpresa;
+import com.agrocloud.model.enums.ModuloSistema;
+import com.agrocloud.model.enums.RolEmpresa;
 import com.agrocloud.core.application.EmailService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,6 +48,16 @@ import java.util.stream.Collectors;
 public class AuthService implements UserDetailsService {
 
     private static final Logger logger = LoggerFactory.getLogger(AuthService.class);
+
+    private static final long HORAS_VIGENCIA_VERIFICACION = 24L;
+
+    private static final List<String> MODULOS_ALTA_GRATUITA = List.of(
+            ModuloSistema.CULTIVOS.getCodigo(),
+            ModuloSistema.PORCINOS.getCodigo(),
+            ModuloSistema.AVICOLA_CRIANZA.getCodigo(),
+            ModuloSistema.AVICOLA_HUEVOS.getCodigo(),
+            ModuloSistema.FEEDLOT.getCodigo(),
+            ModuloSistema.LECHERIA.getCodigo());
 
     @Autowired
     @Qualifier("userRepositoryCore")
@@ -84,6 +101,20 @@ public class AuthService implements UserDetailsService {
 
     @Autowired
     private ServicioSesionToken servicioSesionToken;
+
+    @Autowired
+    @Qualifier("empresaServiceCore")
+    private EmpresaService empresaService;
+
+    @Autowired
+    @Qualifier("usuarioEmpresaRepositoryCore")
+    private UsuarioEmpresaRepository usuarioEmpresaRepository;
+
+    @Autowired
+    private ModuleRepository moduleRepository;
+
+    @Autowired
+    private CompanyModuleService companyModuleService;
 
     public LoginResponse login(LoginRequest loginRequest) {
         logger.info("Intentando login para usuario: {}", loginRequest.getEmail());
@@ -149,8 +180,10 @@ public class AuthService implements UserDetailsService {
      */
     public UserDto registrarUsuarioPublico(com.agrocloud.dto.RegistroPublicoSolicitud solicitud) {
         logger.info("Registro público de usuario: {}", solicitud.getEmail());
+        validarClaveRegistro(solicitud.getPassword());
 
-        if (userRepository.existsByEmail(solicitud.getEmail())) {
+        String email = solicitud.getEmail().trim();
+        if (userRepository.existsByEmail(email)) {
             logger.info("Registro público para un email que ya existe; se responde igual que un alta nueva");
             return null;
         }
@@ -159,14 +192,17 @@ public class AuthService implements UserDetailsService {
                 .orElseThrow(() -> new RuntimeException("Rol USUARIO_REGISTRADO no configurado en el sistema"));
 
         User user = new User();
-        user.setUsername(solicitud.getEmail());
-        user.setFirstName(solicitud.getName());
-        user.setEmail(solicitud.getEmail());
+        user.setUsername(email);
+        user.setFirstName(solicitud.getName().trim());
+        user.setLastName("");
+        user.setEmail(email);
         user.setPassword(passwordEncoder.encode(solicitud.getPassword()));
         user.setActivo(true);
         user.setEmailVerified(false);
         user.setVerificationToken(UUID.randomUUID().toString());
-        user.getRoles().add(role);
+        user.setVerificationTokenExpiry(LocalDateTime.now().plusHours(HORAS_VIGENCIA_VERIFICACION));
+        user.setNombreEstablecimientoSolicitado(normalizarNombreEstablecimiento(solicitud.getNombreEstablecimiento()));
+        user.getUserRoles().add(new UserRole(user, role));
 
         User savedUser = userRepository.save(user);
         try {
@@ -277,8 +313,17 @@ public class AuthService implements UserDetailsService {
         User user = userRepository.findByVerificationToken(token.trim())
                 .orElseThrow(() -> new RuntimeException("Token de verificación inválido"));
 
+        if (user.getVerificationTokenExpiry() == null
+                || user.getVerificationTokenExpiry().isBefore(LocalDateTime.now())) {
+            throw new RuntimeException("Token de verificación inválido");
+        }
+
+        asegurarEstablecimientoPropio(user);
+
         user.setEmailVerified(true);
         user.setVerificationToken(null);
+        user.setVerificationTokenExpiry(null);
+        user.setNombreEstablecimientoSolicitado(null);
         userRepository.save(user);
 
         logger.info("Email verificado para usuario: {}", user.getEmail());
@@ -294,6 +339,7 @@ public class AuthService implements UserDetailsService {
             return;
         }
         user.setVerificationToken(UUID.randomUUID().toString());
+        user.setVerificationTokenExpiry(LocalDateTime.now().plusHours(HORAS_VIGENCIA_VERIFICACION));
         userRepository.save(user);
         emailService.sendVerificationEmail(user.getEmail(), user.getVerificationToken());
     }
@@ -552,6 +598,58 @@ public class AuthService implements UserDetailsService {
             }
         }
         return "Sin rol";
+    }
+
+    private void validarClaveRegistro(String clave) {
+        if (clave == null || !clave.matches("^(?=.*[A-Za-zÁÉÍÓÚÜáéíóúüÑñ])(?=.*\\d).{8,72}$")) {
+            throw new IllegalArgumentException("La contraseña debe tener entre 8 y 72 caracteres, una letra y un número");
+        }
+    }
+
+    private String normalizarNombreEstablecimiento(String nombre) {
+        if (nombre == null) {
+            return null;
+        }
+        String limpio = nombre.trim();
+        return limpio.isEmpty() ? null : limpio;
+    }
+
+    private void asegurarEstablecimientoPropio(User user) {
+        if (usuarioEmpresaRepository.existsByUsuario(user)) {
+            return;
+        }
+
+        String pedido = normalizarNombreEstablecimiento(user.getNombreEstablecimientoSolicitado());
+        String nombre = pedido != null ? pedido : "Establecimiento de " + user.getFirstName();
+
+        Empresa empresa = new Empresa();
+        empresa.setNombre(nombre);
+        empresa.setEstado(EstadoEmpresa.ACTIVO);
+        empresa.setActivo(true);
+        if (user.getEmail() != null && empresaRepository.findByEmailContacto(user.getEmail()).isEmpty()) {
+            empresa.setEmailContacto(user.getEmail());
+        }
+
+        Empresa guardada = empresaService.crearEmpresa(empresa, user);
+        UsuarioEmpresa vinculo = new UsuarioEmpresa(user, guardada, RolEmpresa.ADMINISTRADOR);
+        vinculo.setCreadoPor(user);
+        usuarioEmpresaRepository.save(vinculo);
+        habilitarModulosPlataforma(guardada.getId());
+    }
+
+    private void habilitarModulosPlataforma(Long empresaId) {
+        for (String codigo : MODULOS_ALTA_GRATUITA) {
+            try {
+                Module modulo = moduleRepository.findByCode(codigo).orElse(null);
+                if (modulo == null || !Boolean.TRUE.equals(modulo.getActive())) {
+                    logger.warn("Módulo {} no disponible; se omite en el alta", codigo);
+                    continue;
+                }
+                companyModuleService.enableModuleForCompany(empresaId, modulo.getId());
+            } catch (Exception e) {
+                logger.warn("No se pudo habilitar el módulo {} para la empresa {}: {}", codigo, empresaId, e.getMessage());
+            }
+        }
     }
 
     private UserDto convertToDto(User user) {

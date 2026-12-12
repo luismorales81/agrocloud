@@ -51,7 +51,7 @@ public class EmailService {
             MimeMessage message = javaMailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
             
-            helper.setFrom(fromEmail);
+            asignarRemitente(helper);
             helper.setTo(email);
             helper.setSubject("Recuperación de Contraseña - AgroCloud");
             
@@ -65,11 +65,7 @@ public class EmailService {
             
             helper.setText(htmlContent, true);
             
-            logger.info("📤 [EmailService] Enviando email a través de SMTP...");
-            logger.info("   Host: {}", ((org.springframework.mail.javamail.JavaMailSenderImpl) javaMailSender).getHost());
-            logger.info("   Port: {}", ((org.springframework.mail.javamail.JavaMailSenderImpl) javaMailSender).getPort());
-            logger.info("   Username: {}", ((org.springframework.mail.javamail.JavaMailSenderImpl) javaMailSender).getUsername());
-            
+            logger.info("Enviando correo de recupero por SMTP");
             javaMailSender.send(message);
             
             logger.info("========================================");
@@ -77,11 +73,8 @@ public class EmailService {
             logger.info("========================================");
             
         } catch (jakarta.mail.AuthenticationFailedException e) {
-            logger.error("❌ [EmailService] ERROR DE AUTENTICACIÓN SMTP");
-            logger.error("   Verifica las credenciales de Zoho Mail");
-            logger.error("   Usuario: {}", ((org.springframework.mail.javamail.JavaMailSenderImpl) javaMailSender).getUsername());
-            logger.error("   Error: {}", e.getMessage());
-            throw new RuntimeException("Error de autenticación SMTP. Verifica las credenciales de Zoho Mail", e);
+            logger.error("Error de autenticación SMTP: {}", e.getMessage());
+            throw new RuntimeException("Error de autenticación SMTP. Revisá MAIL_USERNAME y MAIL_PASSWORD", e);
         } catch (jakarta.mail.MessagingException e) {
             logger.error("❌ [EmailService] ERROR DE MENSAJERÍA");
             logger.error("   Error: {}", e.getMessage());
@@ -96,6 +89,18 @@ public class EmailService {
         }
     }
     
+    private void asignarRemitente(MimeMessageHelper helper) throws jakarta.mail.MessagingException {
+        String direccion = fromEmail != null ? fromEmail.trim() : "";
+        if (direccion.isBlank()) {
+            throw new IllegalStateException("El remitente no está configurado");
+        }
+        try {
+            helper.setFrom(direccion, "AgroCloud");
+        } catch (java.io.UnsupportedEncodingException e) {
+            throw new IllegalStateException("No se pudo armar el remitente", e);
+        }
+    }
+
     /**
      * Cargar template HTML desde recursos
      */
@@ -144,7 +149,7 @@ public class EmailService {
                     </div>
                     <div class="footer">
                         <p>Equipo AgroCloud</p>
-                        <p>info@AgroCloud.com.ar</p>
+                        <p>agrocloud.info@gmail.com</p>
                     </div>
                 </div>
             </body>
@@ -168,20 +173,14 @@ public class EmailService {
             
             MimeMessage message = javaMailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-            
-            helper.setFrom(fromEmail);
+
+            asignarRemitente(helper);
             helper.setTo(email);
-            helper.setSubject("Verificación de Email - AgroCloud");
-            
-            // Usar template HTML similar al de recupero de contraseña
-            String htmlContent = getDefaultPasswordResetTemplate()
-                .replace("{{resetUrl}}", verificationUrl)
-                .replace("Recuperación de Contraseña", "Verificación de Email")
-                .replace("Has solicitado recuperar tu contraseña", "Gracias por registrarte en AgroCloud")
-                .replace("Restablecer Contraseña", "Verificar Email")
-                .replace("Este enlace expirará en 24 horas", "Haz clic en el botón para verificar tu cuenta")
-                .replace("Si no solicitaste este cambio", "Si no creaste esta cuenta");
-            
+            helper.setSubject("Confirmación de correo - AgroCloud");
+
+            String htmlContent = loadEmailTemplate("templates/email-verificacion.html");
+            htmlContent = htmlContent.replace("{{verificationUrl}}", verificationUrl);
+
             helper.setText(htmlContent, true);
             
             javaMailSender.send(message);
