@@ -25,6 +25,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -113,13 +114,16 @@ class RegistroPublicoTest {
             return guardado;
         });
 
-        authService.registrarUsuarioPublico(solicitud("Ana", "ana@campo.test", "Campo1abc", "La Esperanza"));
+        RegistroPublicoSolicitud alta = solicitud("Ana", "ana@campo.test", "Campo1abc", "La Esperanza");
+        alta.setModulos(List.of("lecheria", "cultivos"));
+        authService.registrarUsuarioPublico(alta);
 
         ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
         verify(userRepository).save(captor.capture());
         User guardado = captor.getValue();
         assertEquals(Boolean.FALSE, guardado.getEmailVerified());
         assertEquals("La Esperanza", guardado.getNombreEstablecimientoSolicitado());
+        assertEquals("LECHERIA,CULTIVOS", guardado.getModulosSolicitados());
         assertTrue(guardado.getVerificationTokenExpiry().isAfter(LocalDateTime.now().plusHours(23)));
         assertEquals(1, guardado.getUserRoles().size());
         verify(emailService).sendVerificationEmail(eq("ana@campo.test"), anyString());
@@ -138,6 +142,7 @@ class RegistroPublicoTest {
     void confirmarCreaEstablecimientoPropioYNoLoRepite() {
         User usuario = usuarioPendiente("tok-ok", LocalDateTime.now().plusHours(2));
         usuario.setNombreEstablecimientoSolicitado("La Esperanza");
+        usuario.setModulosSolicitados("CULTIVOS,LECHERIA");
         when(userRepository.findByVerificationToken("tok-ok"))
                 .thenReturn(Optional.of(usuario))
                 .thenReturn(Optional.empty());
@@ -161,7 +166,10 @@ class RegistroPublicoTest {
         ArgumentCaptor<UsuarioEmpresa> vinculoCaptor = ArgumentCaptor.forClass(UsuarioEmpresa.class);
         verify(usuarioEmpresaRepository).save(vinculoCaptor.capture());
         assertEquals(RolEmpresa.ADMINISTRADOR, vinculoCaptor.getValue().getRol());
-        verify(companyModuleService, times(6)).enableModuleForCompany(eq(44L), anyLong());
+        ArgumentCaptor<String> codigos = ArgumentCaptor.forClass(String.class);
+        verify(moduleRepository, times(2)).findByCode(codigos.capture());
+        assertEquals(List.of("CULTIVOS", "LECHERIA"), codigos.getAllValues());
+        verify(companyModuleService, times(2)).enableModuleForCompany(eq(44L), anyLong());
         assertEquals(Boolean.TRUE, usuario.getEmailVerified());
         assertNull(usuario.getVerificationToken());
     }
@@ -184,6 +192,25 @@ class RegistroPublicoTest {
         verify(empresaService).crearEmpresa(empresaCaptor.capture(), eq(usuario));
         assertEquals("Establecimiento de Ana", empresaCaptor.getValue().getNombre());
         assertNull(empresaCaptor.getValue().getEmailContacto());
+        verify(companyModuleService, never()).enableModuleForCompany(anyLong(), anyLong());
+    }
+
+    @Test
+    void masDeDosModulosNoRegistra() {
+        RegistroPublicoSolicitud alta = solicitud("Ana", "ana@campo.test", "Campo1abc", null);
+        alta.setModulos(List.of("CULTIVOS", "PORCINOS", "LECHERIA"));
+
+        assertThrows(IllegalArgumentException.class, () -> authService.registrarUsuarioPublico(alta));
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void ponedorasNoEntraEnElAltaGratuita() {
+        RegistroPublicoSolicitud alta = solicitud("Ana", "ana@campo.test", "Campo1abc", null);
+        alta.setModulos(List.of("AVICOLA_PONEDORAS"));
+
+        assertThrows(IllegalArgumentException.class, () -> authService.registrarUsuarioPublico(alta));
+        verify(userRepository, never()).save(any());
     }
 
     private RegistroPublicoSolicitud solicitud(String nombre, String email, String clave, String establecimiento) {
@@ -192,6 +219,7 @@ class RegistroPublicoTest {
         solicitud.setEmail(email);
         solicitud.setPassword(clave);
         solicitud.setNombreEstablecimiento(establecimiento);
+        solicitud.setModulos(List.of("CULTIVOS"));
         return solicitud;
     }
 

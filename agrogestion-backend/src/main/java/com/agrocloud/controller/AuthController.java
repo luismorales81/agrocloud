@@ -99,6 +99,8 @@ public class AuthController {
                     "Si los datos son válidos, enviamos un correo para confirmar la cuenta."));
         } catch (LimiteTasaExcedidoException e) {
             return ResponseEntity.status(429).body(e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
         } catch (Exception e) {
             logger.error("Error en registro: {}", e.getMessage());
             return ResponseEntity.badRequest().body("No se pudo completar el registro. Verificá los datos e intentá de nuevo.");

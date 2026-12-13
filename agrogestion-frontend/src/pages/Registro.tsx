@@ -5,12 +5,22 @@ import Input from '../components/ui/Input';
 import { authService } from '../services/apiServices';
 import './Login.css';
 
+const MODULOS_ALTA = [
+  { codigo: 'CULTIVOS', nombre: 'Cultivos' },
+  { codigo: 'PORCINOS', nombre: 'Porcinos' },
+  { codigo: 'AVICOLA_CRIANZA', nombre: 'Avícola crianza' },
+  { codigo: 'AVICOLA_HUEVOS', nombre: 'Avícola postura' },
+  { codigo: 'FEEDLOT', nombre: 'Engorde a corral' },
+  { codigo: 'LECHERIA', nombre: 'Lechería' },
+];
+
 const Registro: React.FC = () => {
   const [nombre, setNombre] = useState('');
   const [email, setEmail] = useState('');
   const [clave, setClave] = useState('');
   const [confirmacion, setConfirmacion] = useState('');
   const [establecimiento, setEstablecimiento] = useState('');
+  const [modulos, setModulos] = useState<string[]>([]);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState('');
   const [listo, setListo] = useState(false);
@@ -31,6 +41,10 @@ const Registro: React.FC = () => {
       setError('La contraseña debe tener entre 8 y 72 caracteres, una letra y un número.');
       return;
     }
+    if (modulos.length < 1 || modulos.length > 2) {
+      setError('Elegí uno o dos módulos. El acceso gratuito no incluye más.');
+      return;
+    }
 
     setCargando(true);
     try {
@@ -39,12 +53,18 @@ const Registro: React.FC = () => {
         email: email.trim(),
         password: clave,
         nombreEstablecimiento: establecimiento.trim() || undefined,
+        modulos,
       });
       setListo(true);
     } catch (err: unknown) {
-      const respuesta = (err as { response?: { data?: { errors?: Record<string, string>; message?: string } } }).response?.data;
-      const detalle = respuesta?.errors
-        ? Object.values(respuesta.errors).find((mensaje) => typeof mensaje === 'string')
+      const datos = (err as { response?: { data?: string | { errors?: Record<string, string> } } }).response?.data;
+      if (typeof datos === 'string' && datos.trim()) {
+        setError(datos);
+        return;
+      }
+      const errores = typeof datos === 'object' && datos ? datos.errors : undefined;
+      const detalle = errores
+        ? Object.values(errores).find((mensaje) => typeof mensaje === 'string')
         : undefined;
       setError(detalle || 'No se pudo completar el registro. Revisá los datos e intentá de nuevo.');
     } finally {
@@ -93,7 +113,39 @@ const Registro: React.FC = () => {
               />
               <Input label="Contraseña" type="password" placeholder="Mínimo 8 caracteres" value={clave} onChange={setClave} required data-testid="registro-clave" />
               <Input label="Confirmar contraseña" type="password" placeholder="Repetí la contraseña" value={confirmacion} onChange={setConfirmacion} required data-testid="registro-confirmacion" />
-              <p className="text-xs text-gray-500">Al ingresar por primera vez vas a aceptar las condiciones de uso.</p>
+              <fieldset className="mt-2">
+                <legend className="block text-sm font-medium text-gray-700 mb-2">Módulos (hasta 2)</legend>
+                <div className="grid grid-cols-1 gap-2">
+                  {MODULOS_ALTA.map((modulo) => {
+                    const elegido = modulos.includes(modulo.codigo);
+                    const bloqueado = !elegido && modulos.length >= 2;
+                    return (
+                      <label key={modulo.codigo} className={`flex items-center gap-2 text-sm text-gray-700 ${bloqueado ? 'opacity-50' : ''}`}>
+                        <input
+                          type="checkbox"
+                          checked={elegido}
+                          disabled={bloqueado}
+                          data-testid={`registro-modulo-${modulo.codigo}`}
+                          onChange={() => {
+                            setError('');
+                            setModulos((actuales) => {
+                              if (actuales.includes(modulo.codigo)) {
+                                return actuales.filter((codigo) => codigo !== modulo.codigo);
+                              }
+                              if (actuales.length >= 2) {
+                                return actuales;
+                              }
+                              return [...actuales, modulo.codigo];
+                            });
+                          }}
+                        />
+                        {modulo.nombre}
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+              <p className="text-xs text-gray-500">El acceso gratuito incluye hasta dos módulos. Al ingresar por primera vez vas a aceptar las condiciones de uso.</p>
               <Button type="submit" variant="primary" size="lg" disabled={cargando} className="w-full mt-4" data-testid="registro-enviar">
                 {cargando ? 'Creando cuenta...' : 'Crear cuenta'}
               </Button>

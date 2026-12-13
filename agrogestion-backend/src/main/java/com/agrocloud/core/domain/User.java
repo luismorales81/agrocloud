@@ -86,6 +86,10 @@ public class User implements UserDetails {
     @Column(name = "nombre_establecimiento_solicitado", length = 200)
     private String nombreEstablecimientoSolicitado;
 
+    /** Códigos de módulo elegidos en el alta, separados por coma. Máximo dos. */
+    @Column(name = "modulos_solicitados", length = 80)
+    private String modulosSolicitados;
+
     @Column(name = "reset_password_token", length = 255)
     private String resetPasswordToken;
 
@@ -474,6 +478,14 @@ public class User implements UserDetails {
 
     public void setNombreEstablecimientoSolicitado(String nombreEstablecimientoSolicitado) {
         this.nombreEstablecimientoSolicitado = nombreEstablecimientoSolicitado;
+    }
+
+    public String getModulosSolicitados() {
+        return modulosSolicitados;
+    }
+
+    public void setModulosSolicitados(String modulosSolicitados) {
+        this.modulosSolicitados = modulosSolicitados;
     }
 
     public String getResetPasswordToken() {

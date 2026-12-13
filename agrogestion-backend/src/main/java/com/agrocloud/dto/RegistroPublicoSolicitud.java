@@ -2,8 +2,11 @@ package com.agrocloud.dto;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+
+import java.util.List;
 
 /**
  * Solicitud de registro público. No incluye roleId: el rol se asigna en servidor.
@@ -27,6 +30,10 @@ public class RegistroPublicoSolicitud {
 
     @Size(max = 200, message = "El nombre del establecimiento no puede exceder 200 caracteres")
     private String nombreEstablecimiento;
+
+    @NotEmpty(message = "Elegí al menos un módulo")
+    @Size(min = 1, max = 2, message = "En el acceso gratuito podés elegir hasta 2 módulos")
+    private List<String> modulos;
 
     public RegistroPublicoSolicitud() {}
 
@@ -60,5 +67,13 @@ public class RegistroPublicoSolicitud {
 
     public void setNombreEstablecimiento(String nombreEstablecimiento) {
         this.nombreEstablecimiento = nombreEstablecimiento;
+    }
+
+    public List<String> getModulos() {
+        return modulos;
+    }
+
+    public void setModulos(List<String> modulos) {
+        this.modulos = modulos;
     }
 }

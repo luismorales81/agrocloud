@@ -181,6 +181,7 @@ public class AuthService implements UserDetailsService {
     public UserDto registrarUsuarioPublico(com.agrocloud.dto.RegistroPublicoSolicitud solicitud) {
         logger.info("Registro público de usuario: {}", solicitud.getEmail());
         validarClaveRegistro(solicitud.getPassword());
+        String modulosElegidos = normalizarModulos(solicitud.getModulos());
 
         String email = solicitud.getEmail().trim();
         if (userRepository.existsByEmail(email)) {
@@ -202,6 +203,7 @@ public class AuthService implements UserDetailsService {
         user.setVerificationToken(UUID.randomUUID().toString());
         user.setVerificationTokenExpiry(LocalDateTime.now().plusHours(HORAS_VIGENCIA_VERIFICACION));
         user.setNombreEstablecimientoSolicitado(normalizarNombreEstablecimiento(solicitud.getNombreEstablecimiento()));
+        user.setModulosSolicitados(modulosElegidos);
         user.getUserRoles().add(new UserRole(user, role));
 
         User savedUser = userRepository.save(user);
@@ -324,6 +326,7 @@ public class AuthService implements UserDetailsService {
         user.setVerificationToken(null);
         user.setVerificationTokenExpiry(null);
         user.setNombreEstablecimientoSolicitado(null);
+        user.setModulosSolicitados(null);
         userRepository.save(user);
 
         logger.info("Email verificado para usuario: {}", user.getEmail());
@@ -634,11 +637,39 @@ public class AuthService implements UserDetailsService {
         UsuarioEmpresa vinculo = new UsuarioEmpresa(user, guardada, RolEmpresa.ADMINISTRADOR);
         vinculo.setCreadoPor(user);
         usuarioEmpresaRepository.save(vinculo);
-        habilitarModulosPlataforma(guardada.getId());
+        habilitarModulosPlataforma(guardada.getId(), modulosPedidos(user.getModulosSolicitados()));
     }
 
-    private void habilitarModulosPlataforma(Long empresaId) {
-        for (String codigo : MODULOS_ALTA_GRATUITA) {
+    private String normalizarModulos(List<String> pedidos) {
+        if (pedidos == null || pedidos.isEmpty()) {
+            throw new IllegalArgumentException("Elegí al menos un módulo");
+        }
+        java.util.LinkedHashSet<String> unicos = new java.util.LinkedHashSet<>();
+        for (String pedido : pedidos) {
+            ModuloSistema modulo = ModuloSistema.desdeCodigo(pedido).orElse(null);
+            if (modulo == null || !MODULOS_ALTA_GRATUITA.contains(modulo.getCodigo())) {
+                throw new IllegalArgumentException("Elegí módulos del alta gratuita");
+            }
+            unicos.add(modulo.getCodigo());
+        }
+        if (unicos.size() > 2) {
+            throw new IllegalArgumentException("En el acceso gratuito podés elegir hasta 2 módulos");
+        }
+        return String.join(",", unicos);
+    }
+
+    private List<String> modulosPedidos(String guardado) {
+        if (guardado == null || guardado.isBlank()) {
+            return List.of();
+        }
+        return java.util.Arrays.stream(guardado.split(","))
+                .map(String::trim)
+                .filter(codigo -> !codigo.isEmpty())
+                .toList();
+    }
+
+    private void habilitarModulosPlataforma(Long empresaId, List<String> codigos) {
+        for (String codigo : codigos) {
             try {
                 Module modulo = moduleRepository.findByCode(codigo).orElse(null);
                 if (modulo == null || !Boolean.TRUE.equals(modulo.getActive())) {
