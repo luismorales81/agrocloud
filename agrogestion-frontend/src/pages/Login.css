@@ -81,6 +81,15 @@
     0 0 0 1px rgba(255, 255, 255, 0.15);
 }
 
+.registro-pagina {
+  position: relative;
+  align-items: flex-start;
+}
+
+.registro-pagina .login-card:hover {
+  transform: none;
+}
+
 /* Responsive design */
 @media (max-width: 640px) {
   .login-title {

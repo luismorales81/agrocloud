@@ -4,6 +4,7 @@ import com.agrocloud.exception.BadRequestException;
 import com.agrocloud.exception.ResourceNotFoundException;
 import com.agrocloud.exception.ResourceConflictException;
 import com.agrocloud.exception.CorreoNoVerificadoException;
+import com.agrocloud.exception.PruebaVencidaException;
 import com.agrocloud.exception.EulaNoAceptadoException;
 import com.agrocloud.trazabilidad.excepcion.CertificacionRechazadaExcepcion;
 import org.slf4j.Logger;
@@ -106,6 +107,18 @@ public class GlobalExceptionHandler {
         response.put("timestamp", LocalDateTime.now());
         response.put("status", HttpStatus.FORBIDDEN.value());
         response.put("error", "CORREO_NO_VERIFICADO");
+        response.put("message", ex.getMessage());
+        response.put("path", request.getDescription(false).replace("uri=", ""));
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
+    }
+
+    @ExceptionHandler(PruebaVencidaException.class)
+    public ResponseEntity<Map<String, Object>> handlePruebaVencida(
+            PruebaVencidaException ex, WebRequest request) {
+        Map<String, Object> response = new HashMap<>();
+        response.put("timestamp", LocalDateTime.now());
+        response.put("status", HttpStatus.FORBIDDEN.value());
+        response.put("error", "PRUEBA_VENCIDA");
         response.put("message", ex.getMessage());
         response.put("path", request.getDescription(false).replace("uri=", ""));
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);

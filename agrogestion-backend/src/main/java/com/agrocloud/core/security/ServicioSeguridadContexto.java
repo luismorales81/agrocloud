@@ -5,6 +5,8 @@ import com.agrocloud.core.application.UserService;
 import com.agrocloud.core.domain.Empresa;
 import com.agrocloud.core.domain.User;
 import com.agrocloud.core.infrastructure.EmpresaRepository;
+import com.agrocloud.exception.PruebaVencidaException;
+import com.agrocloud.model.enums.EstadoEmpresa;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -47,6 +49,7 @@ public class ServicioSeguridadContexto {
         Empresa empresa = empresaContextService
                 .obtenerEmpresaPrincipalDelUsuario(usuario.getId())
                 .orElseThrow(() -> new IllegalStateException("El usuario no tiene una empresa asignada"));
+        exigirPruebaVigente(empresa, usuario);
         return empresa.getId();
     }
 
@@ -77,6 +80,9 @@ public class ServicioSeguridadContexto {
             if (!empresaContextService.usuarioPuedeAccederAEmpresa(usuario.getId(), empresaCabecera)) {
                 throw new IllegalStateException("El usuario no pertenece a la empresa del contexto");
             }
+            Empresa empresa = empresaRepository.findById(empresaCabecera)
+                    .orElseThrow(() -> new IllegalStateException("La empresa del contexto no existe"));
+            exigirPruebaVigente(empresa, usuario);
             return Optional.of(empresaCabecera);
         } catch (NumberFormatException e) {
             throw new IllegalStateException("Identificador de empresa inválido en la cabecera X-Company-Id");
@@ -113,6 +119,15 @@ public class ServicioSeguridadContexto {
     @Transactional(readOnly = true)
     public Long obtenerUsuarioIdActual() {
         return requerirUsuarioActual().getId();
+    }
+
+    private void exigirPruebaVigente(Empresa empresa, User usuario) {
+        if (usuario.isSuperAdmin()) {
+            return;
+        }
+        if (empresa.getEstado() == EstadoEmpresa.TRIAL && !empresa.isTrialActivo()) {
+            throw new PruebaVencidaException();
+        }
     }
 
     private User requerirUsuarioActual() {

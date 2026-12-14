@@ -171,6 +171,8 @@ const api = axios.create({
     // Verificar si es un error de EULA esperado (no es realmente un error, es parte del flujo)
     const isEulaError = error.response?.status === 403 && 
                        error.response?.data?.error === 'EULA_NO_ACEPTADO';
+    const esPruebaVencida = error.response?.status === 403 &&
+                       error.response?.data?.error === 'PRUEBA_VENCIDA';
     
     if (isEulaError) {
       // Log mínimo para errores de EULA (flujo esperado)
@@ -204,9 +206,12 @@ const api = axios.create({
         localStorage.removeItem('campanaActiva');
         window.location.href = '/login';
       }
+    } else if (esPruebaVencida && window.location.pathname !== '/prueba-vencida') {
+      window.location.href = '/prueba-vencida';
     } else if (
       error.response?.status === 403 &&
       !isEulaError &&
+      !esPruebaVencida &&
       Boolean(localStorage.getItem('user')) &&
       (error.config?.url ?? '').includes('/mis-empresas')
     ) {

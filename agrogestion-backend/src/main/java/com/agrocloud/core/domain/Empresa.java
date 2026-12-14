@@ -132,7 +132,7 @@ public class Empresa {
     public void setUsuariosEmpresas(Set<UsuarioEmpresa> usuariosEmpresas) { this.usuariosEmpresas = usuariosEmpresas; }
 
     public boolean isTrialActivo() {
-        return estado == EstadoEmpresa.TRIAL && fechaFinTrial != null && fechaFinTrial.isAfter(LocalDate.now());
+        return estado == EstadoEmpresa.TRIAL && fechaFinTrial != null && !fechaFinTrial.isBefore(LocalDate.now());
     }
     public boolean isActiva() {
         return activo && (estado == EstadoEmpresa.ACTIVO || isTrialActivo());

@@ -38,6 +38,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.*;
@@ -50,6 +51,8 @@ public class AuthService implements UserDetailsService {
     private static final Logger logger = LoggerFactory.getLogger(AuthService.class);
 
     private static final long HORAS_VIGENCIA_VERIFICACION = 24L;
+
+    static final int MESES_PRUEBA_GRATUITA = 4;
 
     private static final List<String> MODULOS_ALTA_GRATUITA = List.of(
             ModuloSistema.CULTIVOS.getCodigo(),
@@ -625,10 +628,13 @@ public class AuthService implements UserDetailsService {
         String pedido = normalizarNombreEstablecimiento(user.getNombreEstablecimientoSolicitado());
         String nombre = pedido != null ? pedido : "Establecimiento de " + user.getFirstName();
 
+        LocalDate inicioPrueba = LocalDate.now();
         Empresa empresa = new Empresa();
         empresa.setNombre(nombre);
-        empresa.setEstado(EstadoEmpresa.ACTIVO);
+        empresa.setEstado(EstadoEmpresa.TRIAL);
         empresa.setActivo(true);
+        empresa.setFechaInicioTrial(inicioPrueba);
+        empresa.setFechaFinTrial(inicioPrueba.plusMonths(MESES_PRUEBA_GRATUITA));
         if (user.getEmail() != null && empresaRepository.findByEmailContacto(user.getEmail()).isEmpty()) {
             empresa.setEmailContacto(user.getEmail());
         }

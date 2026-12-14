@@ -24,6 +24,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -160,7 +161,9 @@ class RegistroPublicoTest {
         ArgumentCaptor<Empresa> empresaCaptor = ArgumentCaptor.forClass(Empresa.class);
         verify(empresaService, times(1)).crearEmpresa(empresaCaptor.capture(), eq(usuario));
         assertEquals("La Esperanza", empresaCaptor.getValue().getNombre());
-        assertEquals(EstadoEmpresa.ACTIVO, empresaCaptor.getValue().getEstado());
+        assertEquals(EstadoEmpresa.TRIAL, empresaCaptor.getValue().getEstado());
+        assertEquals(LocalDate.now(), empresaCaptor.getValue().getFechaInicioTrial());
+        assertEquals(LocalDate.now().plusMonths(AuthService.MESES_PRUEBA_GRATUITA), empresaCaptor.getValue().getFechaFinTrial());
         assertEquals("ana@campo.test", empresaCaptor.getValue().getEmailContacto());
 
         ArgumentCaptor<UsuarioEmpresa> vinculoCaptor = ArgumentCaptor.forClass(UsuarioEmpresa.class);
@@ -191,6 +194,8 @@ class RegistroPublicoTest {
         ArgumentCaptor<Empresa> empresaCaptor = ArgumentCaptor.forClass(Empresa.class);
         verify(empresaService).crearEmpresa(empresaCaptor.capture(), eq(usuario));
         assertEquals("Establecimiento de Ana", empresaCaptor.getValue().getNombre());
+        assertEquals(EstadoEmpresa.TRIAL, empresaCaptor.getValue().getEstado());
+        assertEquals(LocalDate.now().plusMonths(AuthService.MESES_PRUEBA_GRATUITA), empresaCaptor.getValue().getFechaFinTrial());
         assertNull(empresaCaptor.getValue().getEmailContacto());
         verify(companyModuleService, never()).enableModuleForCompany(anyLong(), anyLong());
     }

@@ -5,6 +5,8 @@ import com.agrocloud.core.application.UserService;
 import com.agrocloud.core.domain.Empresa;
 import com.agrocloud.core.domain.User;
 import com.agrocloud.core.infrastructure.EmpresaRepository;
+import com.agrocloud.exception.PruebaVencidaException;
+import com.agrocloud.model.enums.EstadoEmpresa;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,6 +21,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
+import java.time.LocalDate;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -53,8 +56,7 @@ class ServicioSeguridadContextoTest {
         MockHttpServletRequest solicitud = new MockHttpServletRequest();
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(solicitud));
 
-        Empresa empresa = new Empresa();
-        empresa.setId(9L);
+        Empresa empresa = empresaActiva(9L);
         lenient().when(empresaContextService.obtenerEmpresaPrincipalDelUsuario(5L)).thenReturn(Optional.of(empresa));
     }
 
@@ -86,9 +88,7 @@ class ServicioSeguridadContextoTest {
         solicitud.addHeader("X-Company-Id", "12");
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(solicitud));
         when(empresaContextService.usuarioPuedeAccederAEmpresa(5L, 12L)).thenReturn(true);
-        Empresa empresa = new Empresa();
-        empresa.setId(12L);
-        when(empresaRepository.findById(12L)).thenReturn(Optional.of(empresa));
+        when(empresaRepository.findById(12L)).thenReturn(Optional.of(empresaActiva(12L)));
 
         assertEquals(12L, servicio.obtenerEmpresaActual().getId());
         assertEquals(Optional.of(12L), servicio.idEmpresaDeCabecera());
@@ -100,6 +100,47 @@ class ServicioSeguridadContextoTest {
         when(empresaRepository.existsById(99L)).thenReturn(true);
 
         assertEquals(99L, servicio.resolverEmpresaPermitida(99L));
+    }
+
+    @Test
+    void pruebaVencidaNoDejaOperar() {
+        when(empresaContextService.obtenerEmpresaPrincipalDelUsuario(5L)).thenReturn(Optional.of(empresaVencida(44L)));
+
+        assertThrows(PruebaVencidaException.class, () -> servicio.obtenerEmpresaIdActual());
+    }
+
+    @Test
+    void superadminSigueOperandoUnaPruebaVencida() {
+        when(userService.findByEmailWithAllRelations("ana@agro.test")).thenReturn(superadminConRol());
+        when(empresaContextService.obtenerEmpresaPrincipalDelUsuario(5L)).thenReturn(Optional.of(empresaVencida(44L)));
+
+        assertEquals(44L, servicio.obtenerEmpresaIdActual());
+    }
+
+    @Test
+    void cuentaActivaDeAdministradorSigueOperando() {
+        Empresa empresa = empresaActiva(7L);
+        empresa.setFechaFinTrial(LocalDate.now().minusMonths(8));
+        when(empresaContextService.obtenerEmpresaPrincipalDelUsuario(5L)).thenReturn(Optional.of(empresa));
+
+        assertEquals(7L, servicio.obtenerEmpresaIdActual());
+    }
+
+    private Empresa empresaActiva(long id) {
+        Empresa empresa = new Empresa();
+        empresa.setId(id);
+        empresa.setActivo(true);
+        empresa.setEstado(EstadoEmpresa.ACTIVO);
+        return empresa;
+    }
+
+    private Empresa empresaVencida(long id) {
+        Empresa empresa = new Empresa();
+        empresa.setId(id);
+        empresa.setActivo(true);
+        empresa.setEstado(EstadoEmpresa.TRIAL);
+        empresa.setFechaFinTrial(LocalDate.now().minusDays(1));
+        return empresa;
     }
 
     private User superadminConRol() {

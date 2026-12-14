@@ -73,9 +73,9 @@ const Registro: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 login-background">
+    <div className="registro-pagina min-h-screen flex justify-center py-8 px-4 sm:px-6 lg:px-8 login-background">
       <div className="absolute inset-0 login-overlay"></div>
-      <div className="relative z-10 max-w-md w-full space-y-8">
+      <div className="relative z-10 w-full max-w-4xl space-y-6">
         <div>
           <h2 className="mt-6 text-center text-4xl font-extrabold text-white login-title">AgroCloud</h2>
           <p className="mt-2 text-center text-lg text-white login-subtitle">Crear cuenta</p>
@@ -102,20 +102,23 @@ const Registro: React.FC = () => {
                   <p className="text-sm text-red-700 font-medium">{error}</p>
                 </div>
               )}
-              <Input label="Nombre" placeholder="Tu nombre" value={nombre} onChange={setNombre} required data-testid="registro-nombre" />
-              <Input label="Email" type="email" placeholder="tu@correo.com" value={email} onChange={setEmail} required data-testid="registro-email" />
-              <Input
-                label="Establecimiento"
-                placeholder="Si lo dejás vacío, usamos tu nombre"
-                value={establecimiento}
-                onChange={setEstablecimiento}
-                data-testid="registro-establecimiento"
-              />
-              <Input label="Contraseña" type="password" placeholder="Mínimo 8 caracteres" value={clave} onChange={setClave} required data-testid="registro-clave" />
-              <Input label="Confirmar contraseña" type="password" placeholder="Repetí la contraseña" value={confirmacion} onChange={setConfirmacion} required data-testid="registro-confirmacion" />
+              <div className="grid grid-cols-1 md:grid-cols-2 md:gap-x-6">
+                <Input label="Nombre" placeholder="Tu nombre" value={nombre} onChange={setNombre} required data-testid="registro-nombre" />
+                <Input label="Email" type="email" placeholder="tu@correo.com" value={email} onChange={setEmail} required data-testid="registro-email" />
+                <Input
+                  label="Establecimiento"
+                  placeholder="Si lo dejás vacío, usamos tu nombre"
+                  value={establecimiento}
+                  onChange={setEstablecimiento}
+                  className="md:col-span-2"
+                  data-testid="registro-establecimiento"
+                />
+                <Input label="Contraseña" type="password" placeholder="Mínimo 8 caracteres" value={clave} onChange={setClave} required data-testid="registro-clave" />
+                <Input label="Confirmar contraseña" type="password" placeholder="Repetí la contraseña" value={confirmacion} onChange={setConfirmacion} required data-testid="registro-confirmacion" />
+              </div>
               <fieldset className="mt-2">
                 <legend className="block text-sm font-medium text-gray-700 mb-2">Módulos (hasta 2)</legend>
-                <div className="grid grid-cols-1 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {MODULOS_ALTA.map((modulo) => {
                     const elegido = modulos.includes(modulo.codigo);
                     const bloqueado = !elegido && modulos.length >= 2;
